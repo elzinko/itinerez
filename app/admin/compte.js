@@ -22,7 +22,10 @@ const limiteChauffeurs=()=>COMPTE.limite_chauffeurs??Infinity;
 const limiteCamions=()=>COMPTE.limite_camions??Infinity;
 const surLimite=(n,l)=>Number.isFinite(l)?`${n} sur ${l}`:String(n);
 
-function bandeau(){return bandeauReseau()+bandeauCompte()}
+function bandeau(){return bandeauDemo()+bandeauReseau()+bandeauCompte()}
+/** Aperçu de branche en mode démo : données fictives, sur cet appareil seulement. */
+function bandeauDemo(){if(!(typeof DEMO!=="undefined"&&DEMO))return"";
+ return `<div class="bulk"><b>Mode démo</b><span class="small grow">Données fictives, gardées sur cet appareil. Rien n'est envoyé dans la vraie base.</span><button class="btn sm ghost" data-act="demoReset">Remettre les données de départ</button><a class="btn sm" href="/admin/?demo=0">Quitter la démo</a></div>`}
 /** Hors connexion, ou données en attente d'envoi. */
 function bandeauReseau(){const n=enAttente();
  if(horsLigne())return `<div class="bulk"><b>Hors connexion</b><span class="small">Les fiches et tournées importées restent sur cet appareil${n?` (${n} en attente)`:""} et partiront au retour du réseau.</span></div>`;
@@ -47,13 +50,13 @@ function compte(){const e=COMPTE.entreprise,a=COMPTE.abonnement,st=Facturation.e
   <div class="infos" style="background:var(--surface2);border-radius:8px;padding:10px 12px"><span class="small muted">Code entreprise pour les chauffeurs</span><br><b class="mono" style="font-size:1.3rem">${esc(e.code)}</b></div>
   <p class="small">Appli chauffeur : <a href="${esc(lienChauffeur())}" target="_blank" rel="noopener">${esc(lienChauffeur())}</a></p>
   <div class="row"><button class="btn sm" data-act="copierLien">${I.copy}Copier le message pour un chauffeur</button></div></div>
+ </div><div style="display:flex;flex-direction:column;gap:14px;min-width:0">
  <div class="card"><h3>Dépôt</h3><p class="small muted">Les tournées partent du dépôt et y reviennent.</p>
   ${fl("a-depot","Adresse ou nom du lieu",e.depot_adresse||"","text",'autocomplete="off" data-adr="" data-mixte data-lat="a-lat" data-lon="a-lon" placeholder="Tapez l\'adresse ou le nom de l\'entreprise, puis choisissez"')}
   <div class="map" id="depotCarte" style="height:200px" ${aPos(DEPOT)?"":"hidden"}></div>
   <span class="small muted" id="depotPos">${aPos(DEPOT)?`Position : <span class="mono">${(+DEPOT.lat).toFixed(5)}, ${(+DEPOT.lon).toFixed(5)}</span>. Déplacez le repère pour corriger.`:`<span style="color:var(--warn)">Position inconnue : tapez l'adresse et choisissez dans la liste.</span>`}</span>
   <details class="small"><summary>Corriger la position à la main</summary><div class="grid2" style="margin-top:8px">${fl("a-lat","Latitude",DEPOT.lat??"","text",'inputmode="decimal"')}${fl("a-lon","Longitude",DEPOT.lon??"","text",'inputmode="decimal"')}</div></details>
  </div>
- </div><div style="display:flex;flex-direction:column;gap:14px;min-width:0">
  <div class="card"><h3>Administrateurs</h3><p class="small">${COMPTE.membres} compte${COMPTE.membres>1?"s":""} administrateur${COMPTE.membres>1?"s":""}.</p>
   ${S.invite?`<p class="note">Code d'invitation, valable 7 jours et une seule fois : <b class="mono">${esc(S.invite)}</b>. La personne crée son compte puis choisit « J'ai un code d'accès ».</p>`:""}
   <button class="btn sm" style="align-self:flex-start" data-act="inviter">${I.plus}Inviter un administrateur</button></div>
@@ -120,6 +123,7 @@ document.addEventListener("input",e=>{const set=(id,v)=>{const x=$("#"+id);if(x)
 const num=id=>{const x=parseFloat(String($("#"+id)?.value||"").replace(",","."));return Number.isFinite(x)?x:null};
 async function actionCompte(a,el){
  switch(a){
+  case "demoReset":if(sb.reinitialiser){sb.reinitialiser();location.reload()}return true;
   case "syncNow":await envoyerAttente(true);return true;
   case "logout":Suivi.oublier();await sb.auth.signOut();location.replace("/connexion.html");return true;
   case "exportJson":telecharger(nomFichier("json"),JSON.stringify(exportDonnees(),null,1),"application/json");Suivi.evenement("donnees_exportees",{format:"json"});return true;

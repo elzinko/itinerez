@@ -145,7 +145,7 @@ table.dt{border-collapse:collapse;width:100%;font-size:.9rem}
 .dcarte{height:420px;min-height:300px}
 @media (max-width:760px){.dcarte{height:320px}}
 .panel.clair{width:min(540px,100%);box-shadow:-8px 0 24px #0002}
-@media (min-width:1200px){body[data-panel="clair"] #main{padding-right:556px}}
+
 #dChercheF{flex-wrap:nowrap}#dChercheF input{flex:1;min-width:0;width:auto}
 .charge{gap:8px}
 .pbar{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden}
@@ -189,3 +189,6 @@ body.glisse-en-cours{user-select:none;cursor:grabbing}
  .synthese{border:0;padding:0}.synthese .dt tr{break-inside:avoid}.chip{border:1px solid #999}
 }
 .fiche-int{margin-bottom:14px}@media print{.fiche-int{break-after:page;margin:0}.fiche-int:last-child{break-after:auto}}
+
+.chip.etq{background:var(--surface2);border-color:var(--line)}
+#main .chips[role=group]{margin:-4px 0 2px}

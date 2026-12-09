@@ -1,5 +1,5 @@
 /* Accès aux données (Supabase). Les objets gardent les noms de champs de l'interface. */
-const sb=CONFIG.supabaseUrl&&typeof supabase!=="undefined"?supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseCle,{auth:{persistSession:true,autoRefreshToken:true}}):null;
+const sb=typeof DEMO_SB!=="undefined"&&DEMO_SB?DEMO_SB:CONFIG.supabaseUrl&&typeof supabase!=="undefined"?supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseCle,{auth:{persistSession:true,autoRefreshToken:true}}):null;
 let COMPTE=null; // { entreprise, role, abonnement, acces }
 const EID=()=>COMPTE&&COMPTE.entreprise.id;
 
@@ -13,7 +13,7 @@ const CHAMPS={
  fiches:["id","nom","prenom","tel","email","adr","cp","ville","infos","notes","dech","lat","lon","cree","type_id","donnees"],
  types_intervention:["id","nom","descr","couleur","duree","archive","ordre","champs"],
  chauffeurs:["id","nom","tel","code"],equipiers:["id","nom","tel"],
- dechetteries:["id","nom","adr","cp","ville","tel","horaires","infos","lat","lon"]
+ dechetteries:["id","nom","adr","cp","ville","tel","horaires","infos","lat","lon","tags"]
 };
 function ligne(table,o){if(table==="tournees")return depuisTour(o);if(table==="camions"){const k={id:o.id,entreprise_id:EID(),nom:o.nom,descr:o.desc||"",immat:o.immat||""};if(o.veh!==undefined)k.vehicule=o.veh;return k}
  const r={entreprise_id:EID()};CHAMPS[table].forEach(k=>{if(o[k]!==undefined)r[k]=o[k]===""&&(k==="dech"||k==="lat"||k==="lon"||k==="type_id")?null:o[k]});return r}

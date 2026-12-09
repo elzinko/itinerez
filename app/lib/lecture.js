@@ -268,7 +268,9 @@ if(typeof document!=="undefined")(()=>{let box=null,cible=null,liste=[],minuteur
  const h=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
  const fermer=()=>{if(box)box.remove();box=null;liste=[];actif=-1};
  const montrer=()=>{if(!box){box=document.createElement("ul");box.className="adr-sug";box.setAttribute("role","listbox");document.body.appendChild(box)}
-  const r=cible.getBoundingClientRect();Object.assign(box.style,{left:r.left+"px",top:r.bottom+2+"px",width:r.width+"px"});
+  // Sous le champ, ou au-dessus s'il est trop bas dans l'écran (sinon la liste sort de l'écran, ou passe sous la barre Enregistrer).
+  const r=cible.getBoundingClientRect(),bas=innerHeight-r.bottom,haut=bas<280&&r.top>bas;
+  Object.assign(box.style,{left:r.left+"px",width:r.width+"px",top:haut?"auto":r.bottom+2+"px",bottom:haut?innerHeight-r.top+2+"px":"auto",maxHeight:Math.max(160,Math.min(260,(haut?r.top:bas)-12))+"px"});
   box.innerHTML=liste.map((s,i)=>`<li role="option" data-i="${i}"${i===actif?' aria-selected="true"':""}>${h(s.label)}</li>`).join("")};
  const choisir=s=>{const p=cible.dataset.adr,set=(id,v)=>{const e=id&&document.getElementById(id);if(e)e.value=v};
   const l=cible.dataset.lieu;
