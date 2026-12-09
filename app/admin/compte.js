@@ -141,9 +141,9 @@ async function actionCompte(a,el){
   case "oCreer":{const nom=$("#o-nom").value.trim(),adr=$("#o-depot").value.trim();if(!nom){toast("Indiquez le nom de l'entreprise.");return true}
    const oLat=num("o-lat"),oLon=num("o-lon");S.busy=true;render();try{let p=oLat!=null&&oLon!=null?{lat:oLat,lon:oLon}:null;if(adr&&!p){try{p=await geocoder(adr)}catch(e){}}
     const {error}=await sb.rpc("creer_entreprise",{p_nom:nom,p_depot_adresse:adr,p_lat:p?p.lat:null,p_lon:p?p.lon:null});if(error)throw error;
-    await recharger();Suivi.identifier(S.uid,EID(),"essai");Suivi.evenement("entreprise_creee");S.view=aPos(DEPOT)?"planning":"compte";toast("Entreprise créée. Bon essai !")}catch(e){toast(messageErreur(e),4500)}finally{S.busy=false;render()}return true}
+    await recharger();Suivi.identifier(S.uid,EID(),"essai");Suivi.evenement("entreprise_creee");S.view=aPos(DEPOT)?"tournees":"compte";toast("Entreprise créée. Bon essai !")}catch(e){toast(messageErreur(e),4500)}finally{S.busy=false;render()}return true}
   case "oCode":{const c=$("#o-code").value.trim();if(!c){toast("Indiquez le code.");return true}
-   S.busy=true;render();try{const {error}=await sb.rpc("utiliser_code_acces",{p_code:c});if(error)throw error;await recharger();S.view="planning";toast(`Bienvenue chez ${COMPTE.entreprise.nom}`)}catch(e){toast(messageErreur(e),4500)}finally{S.busy=false;render()}return true}
+   S.busy=true;render();try{const {error}=await sb.rpc("utiliser_code_acces",{p_code:c});if(error)throw error;await recharger();S.view="tournees";toast(`Bienvenue chez ${COMPTE.entreprise.nom}`)}catch(e){toast(messageErreur(e),4500)}finally{S.busy=false;render()}return true}
   case "sAbonner":Suivi.evenement("abonnement_clic",{statut:COMPTE.abonnement&&COMPTE.abonnement.statut});if(!Facturation.sAbonner(EID(),S.email))toast("Le paiement en ligne arrive très bientôt. En attendant, votre accès reste ouvert.",5000);return true;
   case "gerer":Facturation.gerer();return true;
   case "installer":if(INSTALL){INSTALL.prompt();INSTALL=null;render()}return true;

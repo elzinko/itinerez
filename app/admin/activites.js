@@ -193,10 +193,10 @@ async function enregistrerModele(d){const sel=F.filter(f=>d.sel.has(f.id)).map(f
   const n={...(ex||{id:uid()}),st:{},i:0,imp:null,nom:"",modele:d.modele,type:d.type||"",depart:d.depart||"",gain:null,cam:d.cam,date:"",ch:d.ch,eq:d.eq,dech:d.dech,ids,trace,envoyee:false,prog:""};
   await sauver("tournees",n);if(ex)Object.assign(ex,n);else MODELES.push(n);MODELES.sort((a,b)=>a.modele.localeCompare(b.modele,"fr"));
   S.view="tournees";S.back=null;S.td=null;Suivi.evenement("tournee_type_enregistree",{arrets:ids.length})},"Tournée type enregistrée");scrollTo({top:0})}
-function lancerModele(m){const pl=S.view==="planning";
+function lancerModele(m){const pl=!!jourCourant();
  S.td={id:null,nom:"",modele:"",estModele:false,depuis:nomModele(m),type:m.type||"",depart:m.depart||"",cam:m.cam||"",date:pl?S.pday:"",ch:m.ch||"",eq:[...(m.eq||[])],dech:m.dech||"",dechAuto:false,
   sel:new Set(m.ids.filter(G)),ord:m.ids.filter(G),trace:m.trace,manuel:true,cle:m.ids.filter(G).slice().sort().join()+"|"+(m.dech||"")+"|"+(m.cam||"")+"|"+m.ids.filter(G).join()};
- S.back=pl?"planning":"tournees";S.tpq="";S.tpy="";S.view="tedit";S.panel=null;render();scrollTo({top:0});
+ S.back="tournees";S.tpq="";S.tpy="";S.view="tedit";S.panel=null;render();scrollTo({top:0});
  toast(pl?`Tournée prête pour le ${fdate(S.pday)} : vérifiez puis enregistrez`:"Tournée prête : choisissez le jour puis enregistrez",4000)}
 async function actionModeles(a,el){
  switch(a){
