@@ -5,7 +5,7 @@ body{--sp:var(--accent);--sp-ink:var(--accent-ink)}
 .brand{font:700 1.35rem/1 var(--f-display);text-transform:uppercase;margin:0}
 .brand small{display:block;font:500 .7rem var(--f-mono);color:var(--muted);text-transform:none;margin-top:3px}
 main{padding:16px max(16px,env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px;min-width:0}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
 .nav button{border:0;background:none;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:600;width:100%;text-align:left}
 .nav button svg{width:20px;height:20px}
 .nav button[aria-current=page]{color:var(--sp);background:var(--surface2)}
@@ -122,7 +122,7 @@ table.dt{border-collapse:collapse;width:100%;font-size:.9rem}
 @media (max-width:720px){.mo{display:inline;font-weight:400}.sticky-actions{position:static}}
 @media (max-width:560px){.pf .btn.ghost .lbl{display:none}.pf .sp{display:none}.pf{justify-content:space-between}}
 .mapping td,.mapping th{white-space:nowrap}
-.tabs.nav button[data-nav=compte]{display:none}
+.tabs.nav>button[data-nav=compte]{display:none}
 .mv{display:flex;gap:2px}.mv .btn{min-height:36px;padding:4px 10px}
 
 /* Déchetteries autour du dépôt */
@@ -223,3 +223,7 @@ details.warnc summary{cursor:pointer;list-style:none;display:flex;align-items:ce
 .days.wk .dcell{background:color-mix(in srgb,var(--sp) 12%,var(--surface2))}
 .jside .card .warnc{margin-top:4px}
 .days.wk .dcell.on{background:var(--sp)}
+.tabs .mwrap.plus{display:flex}.tabs .mwrap.plus>button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.74rem;padding:6px 2px;min-height:50px;border:0;background:none;color:inherit;border-radius:10px;font-family:inherit;cursor:pointer}
+.tabs .mwrap.plus>button svg{width:22px;height:22px}.tabs .mwrap.plus>button[aria-current]{color:var(--sp)}
+.menu.haut{top:auto;bottom:calc(100% + 8px);right:0}.menu.haut button{grid-template-columns:20px 1fr}
+.tabs.nav .menu button{flex-direction:row;min-height:44px;font-size:.92rem;justify-content:flex-start}

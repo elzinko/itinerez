@@ -1,9 +1,9 @@
-/* Appli admin : fiches, import, tournées (planning compris), types d'intervention, équipe, camions, déchetteries, compte.
+/* Appli admin : fiches, import, tournées (planning compris), types d'intervention, équipe, véhicules, déchetteries, compte.
    Données dans Supabase (bdd.js), ordre de passage par le moteur Rust/WebAssembly et tracés Valhalla (lib/optimise.js). */
 const S={view:"tournees",tmode:"jour",menu:null,q:"",ville:"",tf:"",sort:{k:"nom",d:1},sel:new Set(),panel:null,form:null,confirm:false,
  tq:"",tch:"",tst:"",tcam:"",tfo:false,td:null,tpq:"",imp:null,cq:"",pday:addDays(TODAY,1),pstart:monday(TODAY),cal:null,pmode:"veille",file:[],busy:false,lecture:""};
 I.cog=sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
-const NAV=[["tournees","Tournées",I.route],["fiches","Fiches",I.doc],["types","Types",sv('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>')],["chauffeurs","Équipe",I.users],["dech","Lieux",sv('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')],["bilan","Bilan",sv('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>')],["compte","Compte",I.cog]];
+const NAV=[["tournees","Tournées",I.route],["fiches","Fiches",I.doc],["chauffeurs","Chauffeurs",I.users],["equipiers","Équipiers",sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>')],["vehicules","Véhicules",I.truck],["dech","Lieux",sv('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')],["types","Types",sv('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>')],["bilan","Bilan",sv('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>')],["compte","Compte",I.cog]];
 const toursOf=id=>TOURS.filter(t=>t.ids.includes(id));
 const upcoming=t=>statut(t)[0]!=="Terminée";
 
@@ -11,10 +11,15 @@ function render(){
  if(!COMPTE){$("#main").innerHTML=accueil();$("#layer").innerHTML="";$("#sideNav").innerHTML=$("#tabNav").innerHTML="";return}
  const cur=S.view==="tedit"?"tournees":S.view==="synthese"?"tournees":S.view==="fichesImp"?"bilan":S.view==="import"?"fiches":S.view;
  const nav=NAV.map(([k,l,ic])=>`<button data-nav="${k}" ${cur===k?'aria-current="page"':''}>${ic}${l}</button>`).join("");
- $("#sideNav").innerHTML=nav;$("#tabNav").innerHTML=nav;
+ // Téléphone : 5 onglets principaux + « Plus » pour le reste.
+ const PRINC=["tournees","fiches","chauffeurs","vehicules","dech"],autres=NAV.filter(n=>!PRINC.includes(n[0])),surAutre=autres.some(n=>n[0]===cur);
+ const mob=NAV.filter(n=>PRINC.includes(n[0])).map(([k,l,ic])=>`<button data-nav="${k}" ${cur===k?'aria-current="page"':''}>${ic}${l}</button>`).join("")
+  +`<div class="mwrap plus"><button data-act="menu" data-m="plus" aria-haspopup="menu" aria-expanded="${S.menu==="plus"}" ${surAutre?'aria-current="page"':''}>${sv('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')}Plus</button>
+  ${S.menu==="plus"?`<div class="menu haut" role="menu">${autres.map(([k,l,ic])=>`<button role="menuitem" data-nav="${k}">${ic}<span>${l}</span></button>`).join("")}</div>`:""}</div>`;
+ $("#sideNav").innerHTML=nav;$("#tabNav").innerHTML=mob;
  $("#entNom").textContent=$("#entNom2").textContent=COMPTE.entreprise.nom;
  if(S.view==="planning")S.view="tournees";
- $("#main").innerHTML=bandeau()+({fiches,tournees,tedit,chauffeurs,dech:dechView,import:importer,compte,types:typesVue,bilan,synthese:syntheseAdmin,fichesImp})[S.view]();
+ $("#main").innerHTML=bandeau()+({fiches,tournees,tedit,chauffeurs,dech:dechView,import:importer,compte,types:typesVue,equipiers,vehicules,bilan,synthese:syntheseAdmin,fichesImp})[S.view]();
  $("#layer").innerHTML=S.panel?panel():"";
  const clair=S.panel==="dech"&&S.view==="dech";document.body.dataset.panel=S.panel?(clair?"clair":"1"):"";
  monterCartes();monterCarteOsm();monterCarteDepot();
@@ -90,8 +95,8 @@ function dayIssues(ts){const out=[],seen={},cl={};
  ts.forEach(t=>{[t.ch,...(t.eq||[])].forEach(p=>{(seen[p]=seen[p]||[]).push(t)});t.ids.forEach(f=>{(cl[f]=cl[f]||[]).push(t)})});
  Object.entries(seen).forEach(([p,l])=>{if(l.length>1)out.push(`${esc(PN(p))} est prévu dans ${l.length} tournées : ${l.map(t=>"« "+esc(tName(t))+" »").join(" et ")}.`)});
  Object.entries(cl).forEach(([f,l])=>{if(l.length>1)out.push(`${esc(fullName(G(f)))} est dans ${l.length} tournées : ${l.map(t=>"« "+esc(tName(t))+" »").join(" et ")}.`)});
- const cams={};ts.forEach(t=>{if(t.cam)(cams[t.cam]=cams[t.cam]||[]).push(t);else out.push(`« ${esc(tName(t))} » n'a pas de camion.`)});
- Object.entries(cams).forEach(([c,l])=>{if(l.length>1)out.push(`Le camion ${esc(CAMn(c))} est prévu dans ${l.length} tournées : ${l.map(t=>"« "+esc(tName(t))+" »").join(" et ")}.`)});
+ const cams={};ts.forEach(t=>{if(t.cam)(cams[t.cam]=cams[t.cam]||[]).push(t);else out.push(`« ${esc(tName(t))} » n'a pas de véhicule.`)});
+ Object.entries(cams).forEach(([c,l])=>{if(l.length>1)out.push(`Le véhicule ${esc(CAMn(c))} est prévu dans ${l.length} tournées : ${l.map(t=>"« "+esc(tName(t))+" »").join(" et ")}.`)});
  ts.forEach(t=>{if(!t.ch)out.push(`« ${esc(tName(t))} » n'a pas de chauffeur.`)});
  ts.forEach(t=>{if(!t.eq||!t.eq.length)out.push(`« ${esc(tName(t))} » n'a pas d'équipier.`)});
  ts.forEach(t=>alertesHoraires(t).forEach(m=>out.push(`« ${esc(tName(t))} » : ${esc(m)}`)));
@@ -117,17 +122,17 @@ function tedit(){
  const mod=!!d.estModele;
  return `<button class="btn ghost sm" style="align-self:flex-start;padding-left:2px" data-nav="tournees">← Tournées</button>
  ${mod?`<div class="head"><h2>${old?"Tournée type":"Nouvelle tournée type"}</h2><span class="chip info">Modèle</span></div>
- <p class="note">Une tournée type se relance autant de fois que nécessaire avec « Lancer une tournée » : chaque lancement crée une nouvelle tournée avec ces clients, cet ordre, ce camion et cette équipe, que vous datez et ajustez.</p>`:
+ <p class="note">Une tournée type se relance autant de fois que nécessaire avec « Lancer une tournée » : chaque lancement crée une nouvelle tournée avec ces clients, cet ordre, ce véhicule et cette équipe, que vous datez et ajustez.</p>`:
  `<div class="head"><h2>${old?esc(tName(old)):d.depuis?`Nouvelle tournée <span class="muted" style="font-size:.6em">d'après « ${esc(d.depuis)} »</span>`:"Nouvelle tournée"}</h2>${old?importChip(old)||`<span class="chip ${statut(old)[1]}">${statut(old)[0]}</span>`:""}</div>`}
  <div class="tgrid"><div style="display:flex;flex-direction:column;gap:14px;min-width:0">
   <div class="card">
    ${mod?`<label class="f">Nom de la tournée type<input type="text" id="td-modele" value="${esc(d.modele||"")}" placeholder="ex. Bacs PAV secteur nord"></label>`:""}
-   <div class="grid2">${mod?`<input type="hidden" id="td-date" value="">`:`<label class="f">Jour<input type="date" id="td-date" value="${d.date}"></label>`}<label class="f">Camion<select id="td-cam"><option value="">À choisir</option>${CAM.map(c=>`<option value="${c.id}" ${c.id===d.cam?"selected":""}>${esc(c.nom)} · ${esc(c.desc)}${busyCam(c.id,d)?` (déjà dans « ${esc(tName(busyCam(c.id,d)))} »)`:""}</option>`).join("")}</select></label></div>
+   <div class="grid2">${mod?`<input type="hidden" id="td-date" value="">`:`<label class="f">Jour<input type="date" id="td-date" value="${d.date}"></label>`}<label class="f">Véhicule<select id="td-cam"><option value="">À choisir</option>${CAM.map(c=>`<option value="${c.id}" ${c.id===d.cam?"selected":""}>${esc(c.nom)} · ${esc(c.desc)}${busyCam(c.id,d)?` (déjà dans « ${esc(tName(busyCam(c.id,d)))} »)`:""}</option>`).join("")}</select></label></div>
    <div class="grid3"><label class="f">Chauffeur<select id="td-ch"><option value="">À choisir</option>${CH.map(c=>`<option value="${c.id}" ${c.id===d.ch?"selected":""}>${esc(c.nom)}</option>`).join("")}</select></label>
    ${[0,1].map(k=>`<label class="f">Équipier ${k+1}<select id="td-eq${k}"><option value="">${k?"Personne":"Aucun"}</option>${EQ.map(x=>`<option value="${x.id}" ${d.eq[k]===x.id?"selected":""} ${d.eq[1-k]===x.id?"disabled":""}>${esc(x.nom)}${busy(x.id,d)?` (déjà dans « ${esc(tName(busy(x.id,d)))} »)`:""}</option>`).join("")}</select></label>`).join("")}</div>
    <div class="grid2">${TYPES.length?`<label class="f">Type d'intervention<select id="td-type">${optionsTypes(d.type||"")}</select></label>`:""}<label class="f">Départ du dépôt<input type="time" id="td-depart" value="${esc(d.depart||"")}" placeholder="${DEPART_DEFAUT}"></label></div>
    ${mod?"":`<span class="vis">${I.cal}${d.date?`Prévue le ${fdate(d.date)} · <button class="btn ghost sm" style="text-decoration:underline;color:var(--sp);min-height:0;padding:0" data-act="unplan">retirer du planning</button>`:"Pas encore planifiée : choisissez un jour ci-dessous, ou posez-la plus tard depuis Tournées."}</span>`}
-   <span class="vis">${I.users}Camion et équipe visibles sur le téléphone du chauffeur.</span>
+   <span class="vis">${I.users}Véhicule et équipe visibles sur le téléphone du chauffeur.</span>
    <label class="f">Déchetterie en fin de tournée<select id="td-dech"><option value="">Aucune, retour direct au dépôt</option>${DECH.map(x=>`<option value="${x.id}" ${x.id===d.dech?"selected":""}>${esc(x.nom)}${d.date&&ouvertureJour(x,d.date)?" · "+esc(ouvertureJour(x,d.date)):""}</option>`).join("")}</select></label>
    ${alH.map(m=>`<span class="vis" style="color:var(--warn)">${I.warn}${esc(m)}</span>`).join("")}
    ${sel.length&&proposeDech(sel,d.date)?`<span class="vis">${I.bin}Proposée par les fiches : ${esc(D(proposeDech(sel,d.date)).nom)}${d.dech!==proposeDech(sel,d.date)?` · <button class="btn ghost sm" style="text-decoration:underline;color:var(--sp);min-height:0;padding:0" data-act="useProp">utiliser celle-ci</button>`:""}</span>`:""}</div>
@@ -146,34 +151,41 @@ function tedit(){
  </div></div>
  <div class="sticky-actions">${old&&!mod&&partie(old)?`<button class="btn ghost" data-act="voirSynth" data-id="${old.id}">${I.doc}Fiche de synthèse</button>`:""}${old?`<button class="btn ghost danger" data-act="delTour">${I.trash}Supprimer</button>${mod?"":`<button class="btn ghost" data-act="dupTour">${I.copy}Dupliquer</button>`}`:""}${!mod&&sel.length&&BASE_0012?`<button class="btn ghost" data-act="versModele" title="Garder cette tournée comme modèle à relancer">${I.copy}En faire une tournée type</button>`:""}<span class="grow"></span>
   ${mod?`${old?`<button class="btn" data-act="lancerModele" data-id="${old.id}">${I.route}Lancer une tournée</button>`:""}<button class="btn pri" data-act="saveTour" data-s="0" ${sel.length&&!S.busy?"":"disabled"}>Enregistrer la tournée type</button></div>`:`
-  <button class="btn" data-act="saveTour" data-s="0" ${sel.length&&!S.busy?"":"disabled"}>Enregistrer</button>${d.date&&d.ch&&d.cam?`<button class="btn pri" data-act="saveTour" data-s="1" ${sel.length&&!S.busy?"":"disabled"}>${old&&partie(old)?"Mettre à jour chez":"Envoyer à"} ${esc(CHn(d.ch))}</button>`:`<span class="small muted">Pour envoyer : ${[!d.date&&"un jour",!d.cam&&"un camion",!d.ch&&"un chauffeur"].filter(Boolean).join(", ")}</span>`}</div>`}`}
+  <button class="btn" data-act="saveTour" data-s="0" ${sel.length&&!S.busy?"":"disabled"}>Enregistrer</button>${d.date&&d.ch&&d.cam?`<button class="btn pri" data-act="saveTour" data-s="1" ${sel.length&&!S.busy?"":"disabled"}>${old&&partie(old)?"Mettre à jour chez":"Envoyer à"} ${esc(CHn(d.ch))}</button>`:`<span class="small muted">Pour envoyer : ${[!d.date&&"un jour",!d.cam&&"un véhicule",!d.ch&&"un chauffeur"].filter(Boolean).join(", ")}</span>`}</div>`}`}
 
 /* ---------- chauffeurs ---------- */
-function chauffeurs(){
- const q=S.cq.toLowerCase(),rows=CH.filter(c=>!q||(c.nom+" "+c.tel).toLowerCase().includes(q));
- return `<div class="head"><div><h2>Équipe et camions</h2><p class="lead small">Chaque tournée part avec un camion, un chauffeur et un ou deux équipiers. Seul le chauffeur se connecte à l'appli, avec son nom et son code. Chauffeurs : ${surLimite(CH.length,limiteChauffeurs())}. Camions : ${surLimite(CAM.length,limiteCamions())}.</p></div><div class="row"><button class="btn" data-act="newCam">${I.plus}Camion</button><button class="btn" data-act="newEq">${I.plus}Équipier</button><button class="btn pri" data-act="newCh">${I.plus}Chauffeur</button></div></div>
- <div class="tool"><div class="search">${I.search}<input type="search" id="cq" placeholder="Nom ou téléphone" value="${esc(S.cq)}" autocomplete="off"></div></div>
- <h3>Chauffeurs</h3>
- <div class="tblw"><table class="dt"><thead><tr><th>Nom</th><th>Téléphone</th><th>Code d'accès</th><th>Tournées à venir</th><th class="hm">Dernière tournée</th></tr></thead>
- <tbody>${rows.map(c=>{const up=TOURS.filter(t=>t.ch===c.id&&upcoming(t)),last=TOURS.filter(t=>t.ch===c.id&&!upcoming(t)).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  return `<tr data-ch="${c.id}"><td class="lead1"><b>${esc(c.nom)}</b></td><td class="mono nw">${esc(c.tel)}</td><td class="mono">••••</td><td><span class="chips">${up.length?up.map(t=>`<span class="chip">${fdate(t.date)} · ${esc(tName(t))}</span>`).join(""):'<span class="chip">Aucune</span>'}</span></td><td class="hm small">${last?`${fdate(last.date)} · ${esc(last.nom)}`:'<span class="muted">—</span>'}</td></tr>`}).join("")}</tbody></table></div>
- <h3 style="margin-top:8px">Équipiers</h3>
- <div class="tblw"><table class="dt"><thead><tr><th>Nom</th><th>Téléphone</th><th>Tournées à venir</th></tr></thead>
- <tbody>${EQ.filter(x=>!q||(x.nom+" "+x.tel).toLowerCase().includes(q)).map(x=>{const up=TOURS.filter(t=>(t.eq||[]).includes(x.id)&&upcoming(t));
-  return `<tr data-eq="${x.id}"><td class="lead1"><b>${esc(x.nom)}</b></td><td class="mono nw">${esc(x.tel)}</td><td><span class="chips">${up.length?up.map(t=>`<span class="chip">${fdate(t.date)} · ${esc(tName(t))}</span>`).join(""):'<span class="chip">Aucune</span>'}</span></td></tr>`}).join("")}</tbody></table></div>
- <h3 style="margin-top:8px">Camions</h3>
- <div class="tblw"><table class="dt"><thead><tr><th>Camion</th><th>Modèle</th><th>Immatriculation</th><th>Tournées à venir</th></tr></thead>
- <tbody>${CAM.map(c=>{const up=TOURS.filter(t=>t.cam===c.id&&upcoming(t)).sort((a,b)=>a.date.localeCompare(b.date));
-  return `<tr data-cam="${c.id}"><td class="lead1"><b>${esc(c.nom)}</b></td><td>${esc(c.desc)}</td><td class="mono nw">${esc(c.immat)}</td><td><span class="chips">${up.length?up.map(t=>`<span class="chip">${fdate(t.date)} · ${esc(tName(t))}</span>`).join(""):'<span class="chip">Aucune</span>'}</span></td></tr>`}).join("")}</tbody></table></div>`}
+const prochaines=l=>`<span class="chips">${l.length?l.slice(0,4).map(t=>`<span class="chip">${fdate(t.date)} · ${esc(tName(t))}</span>`).join("")+(l.length>4?`<span class="chip">+${l.length-4}</span>`:""):'<span class="chip">Aucune</span>'}</span>`;
+const aVenir=f=>TOURS.filter(t=>f(t)&&upcoming(t)).sort((a,b)=>(a.date||"9").localeCompare(b.date||"9"));
+const rechercheEquipe=ph=>`<div class="tool"><div class="search">${I.search}<input type="search" id="cq" placeholder="${ph}" value="${esc(S.cq)}" autocomplete="off"></div></div>`;
+const trouve=x=>{const q=S.cq.toLowerCase();return !q||[x.nom,x.tel,x.desc,x.immat].join(" ").toLowerCase().includes(q)};
+function chauffeurs(){const rows=CH.filter(trouve);
+ return `<div class="head"><div><h2>Chauffeurs</h2><p class="lead small">Seul le chauffeur se connecte à l'appli, avec son nom et son code. ${surLimite(CH.length,limiteChauffeurs())} chauffeur${CH.length>1?"s":""}.</p></div><button class="btn pri" data-act="newCh">${I.plus}Nouveau chauffeur</button></div>
+ ${rechercheEquipe("Nom ou téléphone")}
+ ${rows.length?`<div class="tblw"><table class="dt"><thead><tr><th>Nom</th><th>Téléphone</th><th>Code d'accès</th><th>Tournées à venir</th><th class="hm">Dernière tournée</th></tr></thead>
+ <tbody>${rows.map(c=>{const up=aVenir(t=>t.ch===c.id),last=TOURS.filter(t=>t.ch===c.id&&!upcoming(t)&&t.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  return `<tr data-ch="${c.id}"><td class="lead1"><b>${esc(c.nom)}</b></td><td class="mono nw">${esc(c.tel)}</td><td class="mono">••••</td><td>${prochaines(up)}</td><td class="hm small">${last?`${fdate(last.date)} · ${esc(tName(last))}`:'<span class="muted">—</span>'}</td></tr>`}).join("")}</tbody></table></div>`
+ :`<div class="empty">${CH.length?"Aucun chauffeur ne correspond.":"Aucun chauffeur. Ajoutez-en un : il recevra ses tournées sur son téléphone."}</div>`}`}
+function equipiers(){const rows=EQ.filter(trouve);
+ return `<div class="head"><div><h2>Équipiers</h2><p class="lead small">Ils accompagnent le chauffeur (un ou deux par tournée). Pas de compte : leur nom apparaît dans l'équipe de la tournée.</p></div><button class="btn pri" data-act="newEq">${I.plus}Nouvel équipier</button></div>
+ ${rechercheEquipe("Nom ou téléphone")}
+ ${rows.length?`<div class="tblw"><table class="dt"><thead><tr><th>Nom</th><th>Téléphone</th><th>Tournées à venir</th></tr></thead>
+ <tbody>${rows.map(x=>`<tr data-eq="${x.id}"><td class="lead1"><b>${esc(x.nom)}</b></td><td class="mono nw">${esc(x.tel)}</td><td>${prochaines(aVenir(t=>(t.eq||[]).includes(x.id)))}</td></tr>`).join("")}</tbody></table></div>`
+ :`<div class="empty">${EQ.length?"Aucun équipier ne correspond.":"Aucun équipier pour l'instant."}</div>`}`}
+function vehicules(){const rows=CAM.filter(trouve);
+ return `<div class="head"><div><h2>Véhicules</h2><p class="lead small">Un véhicule par tournée. Son gabarit sert à calculer des itinéraires praticables. ${surLimite(CAM.length,limiteCamions())} véhicule${CAM.length>1?"s":""}.</p></div><button class="btn pri" data-act="newCam">${I.plus}Nouveau véhicule</button></div>
+ ${rechercheEquipe("Nom, modèle ou immatriculation")}
+ ${rows.length?`<div class="tblw"><table class="dt"><thead><tr><th>Véhicule</th><th>Modèle</th><th>Immatriculation</th><th>Tournées à venir</th></tr></thead>
+ <tbody>${rows.map(c=>`<tr data-cam="${c.id}"><td class="lead1"><b>${esc(c.nom)}</b></td><td>${esc(c.desc)}</td><td class="mono nw">${esc(c.immat)}</td><td>${prochaines(aVenir(t=>t.cam===c.id))}</td></tr>`).join("")}</tbody></table></div>`
+ :`<div class="empty">${CAM.length?"Aucun véhicule ne correspond.":"Aucun véhicule pour l'instant."}</div>`}`}
 function camPanel(){const c=S.form,isNew=!CAM.find(x=>x.id===c.id);const fl=(k,l,ph="")=>`<label class="f">${l}<input type="text" id="k-${k}" value="${esc(c[k])}" placeholder="${ph}" autocomplete="off"></label>`;
- return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Camion">
- <div class="ph"><h2 class="grow">${isNew?"Nouveau camion":esc(c.nom)}</h2><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
+ return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Véhicule">
+ <div class="ph"><h2 class="grow">${isNew?"Nouveau véhicule":esc(c.nom)}</h2><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
  <div class="pb"><div class="card">${fl("nom","Nom court","ex. R4")}${fl("desc","Modèle","ex. Renault benne 19 t")}${fl("immat","Immatriculation","AA-123-AA")}</div>
   ${(()=>{const v={...GABARIT,...(COMPTE.entreprise.vehicule||{}),...(c.veh||{})},g=(k,l)=>`<label class="f">${l}<input type="text" id="k-${k}" value="${esc(v[k])}" inputmode="decimal" autocomplete="off"></label>`;
    return `<div class="card"><h3>Gabarit pour les itinéraires</h3><p class="small muted">Sert à éviter les ponts bas, les rues étroites et les limites de poids. Utilitaire : jusqu'à 3,5 t.</p>
    <label class="f">Type<select id="k-type"><option value="utilitaire" ${v.type!=="poids_lourd"?"selected":""}>Utilitaire (≤ 3,5 t)</option><option value="poids_lourd" ${v.type==="poids_lourd"?"selected":""}>Poids lourd</option></select></label>
    <div class="grid2">${g("hauteur","Hauteur (m)")}${g("largeur","Largeur (m)")}${g("longueur","Longueur (m)")}${g("poids","Poids total (t)")}</div></div>`})()}
-  ${S.confirm?`<div class="confirm"><span class="grow">Retirer ce camion ? Ses tournées passeront sans camion.</span><button class="btn sm" data-act="noDel">Garder</button><button class="btn sm danger" data-act="yesDelCam">Retirer</button></div>`:""}</div>
+  ${S.confirm?`<div class="confirm"><span class="grow">Retirer ce véhicule ? Ses tournées passeront sans véhicule.</span><button class="btn sm" data-act="noDel">Garder</button><button class="btn sm danger" data-act="yesDelCam">Retirer</button></div>`:""}</div>
  <div class="pf">${isNew?"":`<button class="btn ghost danger" data-act="askDel">${I.trash}Retirer</button>`}<span class="sp"></span><button class="btn" data-act="closePanel">Annuler</button><button class="btn pri" data-act="saveCam">Enregistrer</button></div></aside>`}
 function eqPanel(){const c=S.form,isNew=!EQ.find(x=>x.id===c.id);
  return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Équipier">
@@ -232,7 +244,7 @@ function importer(){
 /* ---------- ordre de passage (asynchrone : matrice routière + solveur WebAssembly) ---------- */
 let OPT=null;const optimiseur=()=>OPT||(OPT=import("/lib/optimise.js"));
 const GABARIT={type:"utilitaire",hauteur:3.4,largeur:2.2,longueur:7,poids:3.5};
-/** Gabarit pour l'itinéraire : celui du camion de la tournée, sinon l'ancien gabarit unique du compte. */
+/** Gabarit pour l'itinéraire : celui du véhicule de la tournée, sinon l'ancien gabarit unique du compte. */
 const vehicule=camId=>{const c=camId&&CAM.find(x=>x.id===camId);return(c&&c.veh)||COMPTE.entreprise.vehicule||undefined};
 function ordreCourant(d,sel){const set=new Set(sel),o=(d.ord||[]).filter(id=>set.has(id));sel.forEach(id=>{if(!o.includes(id))o.push(id)});return o}
 /** Calcule l'ordre (et le tracé routier) de ces fiches, fin à la déchetterie si elle est choisie. */
@@ -386,7 +398,7 @@ document.addEventListener("click",async e=>{
     if(S.view==="tedit"&&S.td){const d=S.td;d.sel.add(o.id);if(d.dechAuto)d.dech=proposeDech([...d.sel],d.date);recalculer()}
     toast(aPos(o)?"Fiche enregistrée":"Fiche enregistrée, adresse introuvable : vérifiez-la",3500);suivanteLue()});break}
   case "newTour":go(()=>openTourEditor(null));break;
-  case "saveTour":{readTd();const d=S.td;if(el.dataset.s==="1"&&!(d.date&&d.cam&&d.ch)){toast("Il faut un jour, un camion et un chauffeur pour envoyer.");return}
+  case "saveTour":{readTd();const d=S.td;if(el.dataset.s==="1"&&!(d.date&&d.cam&&d.ch)){toast("Il faut un jour, un véhicule et un chauffeur pour envoyer.");return}
    if(d.estModele&&!d.modele){toast("Donnez un nom à la tournée type.");$("#td-modele")?.focus();return}
    if(d.estModele){await enregistrerModele(d);break}
    const sel=F.filter(f=>d.sel.has(f.id)).map(f=>f.id);let ids=ordreCourant(d,sel);const cle=sel.slice().sort().join()+"|"+d.dech+"|"+d.cam+(d.manuel?"|"+ids.join():"");
@@ -403,12 +415,12 @@ document.addEventListener("click",async e=>{
   case "delTour":{const id=S.td.id;if(!deuxFois("tour",S.td.estModele?"Touchez encore « Supprimer » pour effacer la tournée type (les tournées déjà lancées restent).":"Touchez encore « Supprimer » pour effacer la tournée."))return;
    await enr(async()=>{await supprimer("tournees",id);TOURS=TOURS.filter(t=>t.id!==id);MODELES=MODELES.filter(t=>t.id!==id);S.view=S.back||"tournees";S.td=null},"Tournée supprimée");break}
   case "dupTour":readTd();S.td={...S.td,id:null,nom:"",sel:new Set(S.td.sel),ord:[...(S.td.ord||[])]};render();toast("Copie prête, à enregistrer");break;
-  case "newCam":if(CAM.length>=limiteCamions()){toast(`L'abonnement compte ${limiteCamions()} camions au maximum.`,5000);return}S.form={id:uid(),nom:"",desc:"",immat:""};S.panel="cam";S.confirm=false;render();break;
+  case "newCam":if(CAM.length>=limiteCamions()){toast(`L'abonnement compte ${limiteCamions()} véhicules au maximum.`,5000);return}S.form={id:uid(),nom:"",desc:"",immat:""};S.panel="cam";S.confirm=false;render();break;
   case "saveCam":{const c=S.form;["nom","desc","immat"].forEach(k=>c[k]=$("#k-"+k).value.trim());if(!c.nom){toast("Indiquez un nom.");return}
    const nk=k=>{const x=parseFloat(String($("#k-"+k).value).replace(",","."));return Number.isFinite(x)&&x>0?x:GABARIT[k]};
    c.veh={nom:c.nom,type:$("#k-type").value,hauteur:nk("hauteur"),largeur:nk("largeur"),longueur:nk("longueur"),poids:nk("poids")};
-   await enr(async()=>{await sauver("camions",c);const ex=CAM.find(x=>x.id===c.id);if(ex)Object.assign(ex,c);else CAM.push({...c});S.panel=null},"Camion enregistré");break}
-  case "yesDelCam":{const id=S.form.id;await enr(async()=>{await supprimer("camions",id);CAM=CAM.filter(c=>c.id!==id);TOURS.forEach(t=>{if(t.cam===id)t.cam=""});S.panel=null;S.confirm=false},"Camion retiré");break}
+   await enr(async()=>{await sauver("camions",c);const ex=CAM.find(x=>x.id===c.id);if(ex)Object.assign(ex,c);else CAM.push({...c});S.panel=null},"Véhicule enregistré");break}
+  case "yesDelCam":{const id=S.form.id;await enr(async()=>{await supprimer("camions",id);CAM=CAM.filter(c=>c.id!==id);TOURS.forEach(t=>{if(t.cam===id)t.cam=""});S.panel=null;S.confirm=false},"Véhicule retiré");break}
   case "newEq":S.form={id:uid(),nom:"",tel:""};S.panel="eq";S.confirm=false;render();break;
   case "saveEq":{const c=S.form;c.nom=$("#e-nom").value.trim();c.tel=$("#e-tel").value.trim();if(!c.nom){toast("Indiquez un nom.");return}
    await enr(async()=>{await sauver("equipiers",c);const ex=EQ.find(x=>x.id===c.id);if(ex)Object.assign(ex,c);else EQ.push({...c});S.panel=null},"Équipier enregistré");break}
@@ -425,7 +437,7 @@ document.addEventListener("click",async e=>{
   case "cal":S.cal=S.cal?null:S.pday.slice(0,7);render();break;
   case "calm":{const x=new Date(S.cal+"-15T12:00:00");x.setMonth(x.getMonth()+(+el.dataset.n));S.cal=dateLocale(x).slice(0,7);render();break}
   case "pmode":S.pmode=el.dataset.m;render();break;
-  case "launchDay":{if(el.dataset.m)S.pmode=el.dataset.m;const ts=dayTours(S.pday).filter(t=>!partie(t)&&t.ch&&t.cam);if(!ts.length){toast("Choisissez d'abord un camion et un chauffeur.");return}const now=S.pmode==="now";
+  case "launchDay":{if(el.dataset.m)S.pmode=el.dataset.m;const ts=dayTours(S.pday).filter(t=>!partie(t)&&t.ch&&t.cam);if(!ts.length){toast("Choisissez d'abord un véhicule et un chauffeur.");return}const now=S.pmode==="now";
    await enr(async()=>{const ns=ts.map(t=>now?{...t,envoyee:true,prog:""}:{...t,prog:S.pmode});await sauverPlusieurs("tournees",ns);ns.forEach((n,i)=>Object.assign(ts[i],n))},
     now?`${ts.length} tournée${ts.length>1?"s":""} envoyée${ts.length>1?"s":""} aux chauffeurs`:`${ts.length} tournée${ts.length>1?"s":""} programmée${ts.length>1?"s":""} : ${PROG[S.pmode].toLowerCase()}`);break}
   case "unprog":{const ts=dayTours(S.pday).filter(t=>!t.envoyee&&t.prog);await enr(async()=>{await sauverPlusieurs("tournees",ts.map(t=>({...t,prog:""})));ts.forEach(t=>t.prog="")},"Programmation annulée, retour en brouillon");break}

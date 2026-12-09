@@ -7,7 +7,7 @@ function accueil(){
  <div class="imp">
   <div class="card"><h3>Créer mon entreprise</h3>
    <label class="f">Nom de l'entreprise<input type="text" id="o-nom" autocomplete="organization" placeholder="ex. Collecte Seine et Loing"></label>
-   <label class="f">Adresse du dépôt (départ et retour des camions)<input type="text" id="o-depot" autocomplete="off" data-adr="" data-mixte data-lat="o-lat" data-lon="o-lon" placeholder="Adresse ou nom du lieu, puis choisissez"></label><input type="hidden" id="o-lat"><input type="hidden" id="o-lon">
+   <label class="f">Adresse du dépôt (départ et retour des véhicules)<input type="text" id="o-depot" autocomplete="off" data-adr="" data-mixte data-lat="o-lat" data-lon="o-lon" placeholder="Adresse ou nom du lieu, puis choisissez"></label><input type="hidden" id="o-lat"><input type="hidden" id="o-lon">
    <p class="small muted">${CONFIG.essaiJours} jours d'essai gratuit, sans carte bancaire. Ensuite ${esc(CONFIG.prix)} par mois.</p>
    <button class="btn pri" data-act="oCreer" ${S.busy?"disabled":""}>Créer mon entreprise</button></div>
   <div class="card"><h3>J'ai un code d'accès</h3>
@@ -64,7 +64,7 @@ function compte(){const e=COMPTE.entreprise,a=COMPTE.abonnement,st=Facturation.e
   <div class="row"><button class="btn sm" data-act="exportXlsx">${I.dl}Exporter (Excel)</button><button class="btn sm" data-act="exportJson">Exporter (JSON)</button></div>
   <p class="small"><a href="/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a> · <a href="#" data-cookies>Cookies : gérer mes choix</a></p>
   <details class="small" id="zone-suppr"><summary style="color:var(--bad)">${COMPTE.role==="proprietaire"?"Supprimer l'entreprise et toutes ses données":"Supprimer mon compte"}</summary>
-   ${COMPTE.role==="proprietaire"?`<p>L'abonnement s'arrête tout de suite, puis l'entreprise, ses fiches, tournées, chauffeurs, équipiers, camions et déchetteries sont effacés définitivement, ainsi que votre compte. Exportez d'abord ce que vous voulez garder.</p>
+   ${COMPTE.role==="proprietaire"?`<p>L'abonnement s'arrête tout de suite, puis l'entreprise, ses fiches, tournées, chauffeurs, équipiers, véhicules et déchetteries sont effacés définitivement, ainsi que votre compte. Exportez d'abord ce que vous voulez garder.</p>
    <label class="f">Pour confirmer, tapez le nom de l'entreprise : <b>${esc(e.nom)}</b><input type="text" id="del-nom" autocomplete="off"></label>
    <button class="btn sm" style="color:var(--bad);border-color:var(--bad)" data-act="supprimerEntreprise" ${S.busy?"disabled":""}>Supprimer définitivement</button>`
    :`<p>Votre compte administrateur est effacé. Les données de l'entreprise restent en place pour les autres administrateurs.</p>
@@ -92,7 +92,7 @@ function telecharger(nom,contenu,type){const u=URL.createObjectURL(contenu insta
 const nomFichier=ext=>`${(COMPTE.entreprise.nom||"export").replace(/[^\p{L}\p{N}]+/gu,"-")}-${dateLocale()}.${ext}`;
 async function exporterXlsx(){await chargerScript("/vendor/xlsx/xlsx.full.min.js");const d=exportDonnees(),wb=XLSX.utils.book_new();
  const fe=x=>({...x,equipiers:(x.equipiers||[]).map(id=>(EQ.find(q=>q.id===id)||{}).nom||id).join(", "),arrets:(x.arrets||[]).length,statuts:JSON.stringify(x.statuts||{})});
- const feuilles={Fiches:d.fiches.map(({cree,...f})=>({...f,cree})),Chauffeurs:d.chauffeurs,"Équipiers":d.equipiers,Camions:d.camions,"Déchetteries":d.dechetteries,
+ const feuilles={Fiches:d.fiches.map(({cree,...f})=>({...f,cree})),Chauffeurs:d.chauffeurs,"Équipiers":d.equipiers,Véhicules:d.camions,"Déchetteries":d.dechetteries,
   "Tournées":d.tournees.map(t=>({...fe(t),chauffeur:(CH.find(c=>c.id===t.chauffeur)||{}).nom||"",camion:(CAM.find(c=>c.id===t.camion)||{}).nom||"",dechetterie:(DECH.find(x=>x.id===t.dechetterie)||{}).nom||""})),
   Entreprise:[{...d.entreprise,vehicule:JSON.stringify(d.entreprise.vehicule||{}),offre:d.abonnement&&d.abonnement.offre,statut:d.abonnement&&d.abonnement.statut}]};
  for(const [n,rows] of Object.entries(feuilles))XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{}]),n);

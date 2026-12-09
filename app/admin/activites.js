@@ -115,7 +115,7 @@ async function ouvrirPreuve(tid,arret){const m=preuveDe(tid,arret);if(!m)return;
 
 /* ---------- bilan mensuel ----------
    Tournées datées du mois : kilomètres et temps (itinéraire enregistré, sinon estimation), arrêts faits,
-   CO2 émis (estimation selon le gabarit du camion), kilomètres économisés par l'ordre calculé, photos de preuve,
+   CO2 émis (estimation selon le gabarit du véhicule), kilomètres économisés par l'ordre calculé, photos de preuve,
    et totaux des champs « nombre » des types (ex. volumes enlevés). */
 I.chart=sv('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>');
 // Facteurs d'émission indicatifs (kg CO2 par km, gazole) : utilitaire jusqu'à 3,5 t, porteur au-delà.
@@ -155,7 +155,7 @@ function bilan(){const p=periodeBilan(),r=bilanPeriode(p),kg=x=>x>=1000?nb(x/100
  const tab=(titre,o,col)=>{const ls=Object.values(o).sort((a,b)=>b.ok-a.ok||b.tours-a.tours);if(!ls.length)return"";
   return `<div class="card"><h3>${titre}</h3><div class="tblw"><table class="dt"><thead><tr><th></th><th>Tournées</th><th>Arrêts faits</th><th>Pas faits</th><th class="hm">Pas allé</th>${col?`<th>km</th><th>Temps</th><th class="hm">Moy. / tournée</th><th class="hm">CO2</th>`:"<th>Totaux</th>"}</tr></thead>
   <tbody>${ls.map(l=>`<tr style="cursor:default"><td><b>${esc(l.nom)}</b></td><td class="mono">${l.tours}</td><td class="mono">${l.ok}</td><td class="mono">${l.ko}</td><td class="hm mono">${l.sautes}</td>${col?`<td class="nw"><span class="mono">${nb(l.km)}</span><br><span class="small muted">${detailReels(l.kmReels,l.tours,"km")}</span></td><td class="nw"><span class="mono">${fdur(l.min)}</span><br><span class="small muted">${detailReels(l.reels,l.tours)}</span></td><td class="hm mono nw">${nb(l.km/l.tours)} km · ${fdur(Math.round(l.min/l.tours))}</td><td class="hm mono nw">${kg(l.co2)}</td>`:`<td class="small">${Object.values(l.sommes).map(e=>`${esc(e.lib)} : <b>${nb(e.v)}${e.unite?" "+esc(e.unite):""}</b>`).join("<br>")||'<span class="muted">—</span>'}</td>`}</tr>`).join("")}</tbody></table></div></div>`};
- return `<div class="head"><div><h2>Bilan</h2><p class="lead small">Tournées datées de la période. Kilomètres relevés au compteur du camion, sinon estimés d'après l'itinéraire (sans les étapes où le chauffeur n'est pas allé). Temps réel quand le chauffeur a pointé son départ et son retour au dépôt, sinon estimé. CO2 estimé selon le gabarit du camion.</p></div>
+ return `<div class="head"><div><h2>Bilan</h2><p class="lead small">Tournées datées de la période. Kilomètres relevés au compteur du véhicule, sinon estimés d'après l'itinéraire (sans les étapes où le chauffeur n'est pas allé). Temps réel quand le chauffeur a pointé son départ et son retour au dépôt, sinon estimé. CO2 estimé selon le gabarit du véhicule.</p></div>
  <div class="row"><div class="seg" role="group" aria-label="Période"><button data-act="bper" data-p="mois" aria-pressed="${S.bper==="mois"}">Mois</button><button data-act="bper" data-p="sem" aria-pressed="${S.bper==="sem"}">Semaine</button></div>
  <button class="btn sm" data-act="bmois" data-n="-1" aria-label="Période précédente">${I.prev}</button><b class="bmois">${esc(p.titre)}</b><button class="btn sm" data-act="bmois" data-n="1" aria-label="Période suivante" ${p.dernier?"disabled":""}>${I.next}</button><button class="btn sm" data-act="bilanCsv" ${r.tours?"":"disabled"}>${I.dl}Exporter (CSV)</button></div></div>
  ${r.tours?`<div class="card"><div class="stats bstats">
@@ -167,24 +167,24 @@ function bilan(){const p=periodeBilan(),r=bilanPeriode(p),kg=x=>x>=1000?nb(x/100
   <div class="stat"><b>${nb(r.gain)} km</b><span>Économisés par l'ordre calculé${r.gainCo2?` · ${kg(r.gainCo2)} de CO2 évités`:""}</span></div>
   <div class="stat"><b>${r.photos}</b><span>Photos de preuve</span></div></div>
   <p class="small muted">Kilomètres économisés : écart entre l'ordre de saisie des clients et l'ordre calculé, à vol d'oiseau, enregistré à chaque calcul de tournée. Facteurs CO2 indicatifs : ${String(CO2_KM.leger).replace(".",",")} kg/km (utilitaire), ${String(CO2_KM.lourd).replace(".",",")} kg/km (porteur).</p></div>
-  ${tab("Par chauffeur",r.ch,true)}${tab("Par camion",r.cam,true)}${tab("Par type d'intervention",r.ty,false)}${carteFiches(p)}`
+  ${tab("Par chauffeur",r.ch,true)}${tab("Par véhicule",r.cam,true)}${tab("Par type d'intervention",r.ty,false)}${carteFiches(p)}`
  :`<div class="empty">Aucune tournée datée sur la période (${esc(p.court)}).</div>`}`}
 function bilanCsv(){const p=periodeBilan(),ts=toursPeriode(p).sort((a,b)=>a.date.localeCompare(b.date));
  const q=v=>{const x=String(v??"");return/[;"\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x},n=v=>String(Math.round(v*10)/10).replace(".",",");
- const l=[["Date","Tournée","Type","Chauffeur","Camion","Arrêts","Faits","Pas faits","Pas allé","km","km relevés","Compteur départ","Compteur retour","Minutes","Temps","Départ réel","Retour réel","CO2 kg","km économisés","Photos"]];
+ const l=[["Date","Tournée","Type","Chauffeur","Véhicule","Arrêts","Faits","Pas faits","Pas allé","km","km relevés","Compteur départ","Compteur retour","Minutes","Temps","Départ réel","Retour réel","CO2 kg","km économisés","Photos"]];
  ts.forEach(t=>{const kt=kmTournee(t),k=kt.km,tp=tempsTournee(t);l.push([t.date,tName(t),TY(t.type)?.nom||"",CHn(t.ch),CAMn(t.cam),t.ids.length,t.ids.filter(i=>t.st[i]==="ok").length,t.ids.filter(i=>t.st[i]==="ko").length,t.ids.filter(i=>t.st[i]==="saute").length,n(k),kt.reel?"compteur":"estimés",t.kmDep??"",t.kmRet??"",Math.round(tp.min),tp.reel?"réel":"estimé",t.parti?heureDe(t.parti):"",t.rentre?heureDe(t.rentre):"",n(k*co2Km(t)),n(t.gain||0),PREUVES.filter(x=>x.tournee_id===t.id).length])});
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+l.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv"}));a.download=`bilan-${p.cle}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 
 /* ---------- tournées types ----------
    Une tournée type est une tournée gardée comme modèle (colonne modele = son nom), jamais datée ni envoyée.
-   « Lancer une tournée » en crée une copie neuve (mêmes clients, ordre, camion, équipe), que l'on date et ajuste. */
+   « Lancer une tournée » en crée une copie neuve (mêmes clients, ordre, véhicule, équipe), que l'on date et ajuste. */
 const nomModele=t=>t.modele||"Tournée type";
 function boutonsModeles(){if(!MODELES.length)return"";
  return MODELES.map(m=>`<button class="fitem tadd" data-act="lancerModele" data-id="${m.id}" title="Crée une tournée ce jour d'après la tournée type">${I.route}<span>Lancer « ${esc(nomModele(m))} »</span></button>`).join("")}
 function carteModeles(){if(!BASE_0012)return"";
- return `<div class="card"><div class="between"><h3>Tournées types</h3><button class="btn ghost sm" data-act="newModele" title="Nouvelle tournée type">${I.plus}<span class="lbl">Nouvelle</span></button></div>
+ return `<div class="card"><div class="between"><h3>Tournées types</h3></div>
  ${MODELES.length?`<ul class="unp">${MODELES.map(m=>`<li><button class="go" data-modele="${m.id}"><b>${typeChip(m.type,true)} ${esc(nomModele(m))}</b><span>${m.ids.length} client${m.ids.length>1?"s":""}${m.cam?" · "+esc(CAMn(m.cam)):""}${m.ch?" · "+esc(CHn(m.ch)):""}</span></button><button class="btn sm" data-act="lancerModele" data-id="${m.id}">${I.route}Lancer</button></li>`).join("")}</ul>`
- :`<p class="small muted">Une tournée que vous refaites souvent (mêmes points, même ordre) ? Gardez-la comme tournée type, puis relancez-la en un geste autant de fois que nécessaire.</p>`}</div>`}
+ :`<p class="small muted">Une tournée que vous refaites souvent ? Ouvrez-la puis « En faire une tournée type » : vous la relancerez ensuite en un geste depuis « Nouvelle tournée ».</p>`}</div>`}
 async function enregistrerModele(d){const sel=F.filter(f=>d.sel.has(f.id)).map(f=>f.id);let ids=ordreCourant(d,sel);const cle=sel.slice().sort().join()+"|"+d.dech+"|"+d.cam;
  if(MODELES.some(m=>m.id!==d.id&&m.modele.toLowerCase()===d.modele.toLowerCase())){toast("Une tournée type porte déjà ce nom.");return}
  await enr(async()=>{let trace=d.trace||[];
@@ -239,7 +239,7 @@ function syntheseAdmin(){const t=T(S.synthId);if(!t)return `<div class="empty">T
  <article class="synthese">
  <header class="between"><div><p class="small muted" style="margin:0">${esc(COMPTE.entreprise.nom)}</p><h2>Fiche de synthèse</h2><p style="margin:0"><b>${esc(tName(t))}</b>${y?` · ${esc(y.nom)}`:""} · ${t.date?new Date(t.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"non datée"}</p></div><span class="chip ${statut(t)[1]}">${statut(t)[0]}</span></header>
  <div class="sgrid">
-  <div><h3>Équipe</h3><p>${equipe(t).map(esc).join(", ")}<br>Camion : <b>${esc(CAMn(t.cam))}</b>${dh?`<br>Déchetterie : <b>${esc(dh.nom)}</b>`:""}</p></div>
+  <div><h3>Équipe</h3><p>${equipe(t).map(esc).join(", ")}<br>Véhicule : <b>${esc(CAMn(t.cam))}</b>${dh?`<br>Déchetterie : <b>${esc(dh.nom)}</b>`:""}</p></div>
   <div><h3>Horaires</h3><p>Départ prévu : ${t.depart||DEPART_DEFAUT}<br>Parti : <b>${hm(t.parti)}</b> · rentré : <b>${hm(t.rentre)}</b><br>Durée : <b>${fdur(tp.min)}</b> ${tp.reel?"(réelle)":"(estimée)"}</p></div>
   <div><h3>Kilomètres</h3><p>Compteur : ${t.kmDep!=null?nb(t.kmDep):"—"} → ${t.kmRet!=null?nb(t.kmRet):"—"}<br><b>${nb(kt.km)} km</b> ${kt.reel?"(au compteur)":"(estimés)"}</p></div>
   <div><h3>Étapes</h3><p>${s.faits.length} faite${s.faits.length>1?"s":""} · ${s.pasFaits.length} pas faite${s.pasFaits.length>1?"s":""} · ${s.sautes.length} pas allé${s.sautes.length>1?"s":""}${s.restants.length?` · ${s.restants.length} non traitée${s.restants.length>1?"s":""}`:""}</p></div>
@@ -289,7 +289,7 @@ function carteFiches(p){const ty=typesPassages(p);if(!ty.length)return"";if(!ty.
  <div class="row"><label class="f" style="margin:0">Type<select id="fi-type">${ty.map(x=>`<option value="${x.y.id}" ${x.y.id===S.fiType?"selected":""}>${esc(x.y.nom)} (${x.n})</option>`).join("")}</select></label>
  <button class="btn" data-act="fichesXlsx">${I.dl}Exporter (Excel)</button><button class="btn" data-act="fichesImp">${I.doc}Imprimer les ${n} fiche${n>1?"s":""}</button></div></div>`}
 function lignesFiches(p,typeId){const y=TY(typeId),cs=(y&&y.champs)||[];
- const tete=["Date","Tournée","Chauffeur","Équipe","Camion","Statut","Motif","Nom","Prénom","Téléphone","E-mail","Adresse","Code postal","Commune",...cs.map(c=>c.libelle+(c.type==="nombre"&&c.unite?` (${c.unite})`:"")),"Photo de preuve","Remarque de l'équipe"];
+ const tete=["Date","Tournée","Chauffeur","Équipe","Véhicule","Statut","Motif","Nom","Prénom","Téléphone","E-mail","Adresse","Code postal","Commune",...cs.map(c=>c.libelle+(c.type==="nombre"&&c.unite?` (${c.unite})`:"")),"Photo de preuve","Remarque de l'équipe"];
  const rows=passagesPeriode(p,typeId).map(({t,id,g})=>{const d=valeurs(t,id);
   return[t.date,tName(t),CHn(t.ch),equipe(t).slice(1).join(", "),CAMn(t.cam),statutPassage(t,id),(t.motifs||{})[id]||"",g.nom,g.prenom,g.tel,g.email,g.adr,g.cp,g.ville,
    ...cs.map(c=>vide(d[c.id])?"":c.type==="nombre"&&Number.isFinite(+d[c.id])?+d[c.id]:c.type==="case"?(d[c.id]?"Oui":"Non"):valeurLisible(c,d[c.id]).replace(new RegExp(" "+(c.unite||"\u0000")+"$"),"")),
@@ -304,7 +304,7 @@ function fichesImp(){const p=periodeBilan(),y=TY(S.fiType),l=y?passagesPeriode(p
  const fiche=({t,id,g},k)=>{const d=valeurs(t,id);
   return `<article class="synthese fiche-int"><header class="between"><div><p class="small muted" style="margin:0">${esc(COMPTE.entreprise.nom)}</p><h2>${esc(y.nom)}</h2><p style="margin:0">Fiche d'intervention n° ${k+1} · ${new Date(t.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p></div><span class="chip ${stCl(t.st[id])}">${statutPassage(t,id)}</span></header>
   <div class="sgrid"><div><h3>Client</h3><p><b>${esc(fullName(g))}</b><br>${esc(g.adr)}<br>${esc(g.cp)} ${esc(g.ville)}${g.tel?`<br>${esc(g.tel)}`:""}${g.email?`<br>${esc(g.email)}`:""}</p></div>
-   <div><h3>Intervention</h3><p>Équipe : ${equipe(t).map(esc).join(", ")}<br>Camion : ${esc(CAMn(t.cam))}${(t.motifs||{})[id]?`<br>Motif : ${esc(t.motifs[id])}`:""}${preuveDe(t.id,id)?"<br>Photo de preuve prise":""}</p></div></div>
+   <div><h3>Intervention</h3><p>Équipe : ${equipe(t).map(esc).join(", ")}<br>Véhicule : ${esc(CAMn(t.cam))}${(t.motifs||{})[id]?`<br>Motif : ${esc(t.motifs[id])}`:""}${preuveDe(t.id,id)?"<br>Photo de preuve prise":""}</p></div></div>
   <table class="dt syn"><tbody>${cs.map(c=>`<tr><th>${esc(c.libelle)}</th><td>${vide(d[c.id])?"":esc(valeurLisible(c,d[c.id]))}</td></tr>`).join("")}</tbody></table>
   ${t.remarque?`<p class="small"><b>Remarque de l'équipe (tournée) :</b> ${esc(t.remarque)}</p>`:""}</article>`};
  return `<div class="row noprint" style="justify-content:space-between"><button class="btn ghost sm" style="padding-left:2px" data-nav="bilan">← Bilan</button><span class="small muted">${l.length} fiche${l.length>1?"s":""} · ${esc(p.court)}</span><button class="btn pri" data-act="imprimer">${I.dl}Imprimer ou enregistrer en PDF</button></div>

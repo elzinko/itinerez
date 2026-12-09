@@ -173,7 +173,7 @@ const CHn=id=>(CH.find(c=>c.id===id)||{nom:"Sans chauffeur"}).nom;
 const addDays=(d,n)=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+n);return dateLocale(x)};
 const PROG={veille:"La veille à 18 h",jourj:"Le jour même à 6 h"};
 const PN=id=>(EQ.find(e=>e.id===id)||CH.find(c=>c.id===id)||{nom:"?"}).nom;
-const CAMn=id=>(CAM.find(c=>c.id===id)||{nom:"Sans camion"}).nom;
+const CAMn=id=>(CAM.find(c=>c.id===id)||{nom:"Sans véhicule"}).nom;
 const tName=t=>t.nom||[...new Set(t.ids.map(i=>G(i)?.ville).filter(Boolean))].slice(0,2).join(", ")||"Tournée sans client";
 const equipe=t=>[CHn(t.ch),...(t.eq||[]).map(PN)];
 /* Heure de Paris : la veille 18 h ou le jour J 6 h (comme la base). */
@@ -185,7 +185,7 @@ const ST_LIB={ok:"Fait",ko:"Pas fait",saute:"Pas allé"},ST_CL={ok:"ok",ko:"bad"
 const stCl=s=>ST_CL[s]||"";
 /** Étapes réellement parcourues (sans celles où le chauffeur n'est pas allé). */
 const seqFaite=t=>seq(t).filter(id=>t.st[id]!=="saute");
-/** Kilomètres réels relevés au compteur du camion, sinon null. */
+/** Kilomètres réels relevés au compteur du véhicule, sinon null. */
 const kmReel=t=>{if(t.kmDep==null||t.kmRet==null)return null;const d=t.kmRet-t.kmDep;return d>=0&&d<3000?d:null};
 const progBar=(t,cur)=>`<div class="prog">${seq(t).map((id,j)=>`<i class="${stCl(t.st[id])||(cur!=null&&j===cur?"cur":"")}"></i>`).join("")}</div>`;
 
