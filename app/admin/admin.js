@@ -1,9 +1,9 @@
-/* Appli admin : fiches, import, tournées, planning, équipe, camions, déchetteries, compte.
+/* Appli admin : fiches, import, tournées, planning, types d'intervention, équipe, camions, déchetteries, compte.
    Données dans Supabase (bdd.js), ordre de passage par le moteur Rust/WebAssembly et tracés Valhalla (lib/optimise.js). */
 const S={view:"planning",q:"",ville:"",tf:"",sort:{k:"nom",d:1},sel:new Set(),panel:null,form:null,confirm:false,
  tq:"",tch:"",tst:"",tcam:"",tfo:false,td:null,tpq:"",imp:null,cq:"",pday:addDays(TODAY,1),pstart:monday(TODAY),cal:null,pmode:"veille",file:[],busy:false,lecture:""};
 I.cog=sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
-const NAV=[["planning","Planning",I.cal],["tournees","Tournées",I.route],["fiches","Fiches",I.doc],["chauffeurs","Équipe",I.users],["dech","Déchetteries",I.bin],["bilan","Bilan",sv('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>')],["compte","Compte",I.cog]];
+const NAV=[["planning","Planning",I.cal],["tournees","Tournées",I.route],["fiches","Fiches",I.doc],["types","Types",sv('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>')],["chauffeurs","Équipe",I.users],["dech","Déchetteries",I.bin],["bilan","Bilan",sv('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>')],["compte","Compte",I.cog]];
 const toursOf=id=>TOURS.filter(t=>t.ids.includes(id));
 const upcoming=t=>statut(t)[0]!=="Terminée";
 
@@ -13,10 +13,10 @@ function render(){
  const nav=NAV.map(([k,l,ic])=>`<button data-nav="${k}" ${cur===k?'aria-current="page"':''}>${ic}${l}</button>`).join("");
  $("#sideNav").innerHTML=nav;$("#tabNav").innerHTML=nav;
  $("#entNom").textContent=$("#entNom2").textContent=COMPTE.entreprise.nom;
- $("#main").innerHTML=bandeau()+({planning,fiches,tournees,tedit,chauffeurs,dech:dechView,import:importer,compte,bilan,synthese:syntheseAdmin,fichesImp})[S.view]();
+ $("#main").innerHTML=bandeau()+({planning,fiches,tournees,tedit,chauffeurs,dech:dechView,import:importer,compte,types:typesVue,bilan,synthese:syntheseAdmin,fichesImp})[S.view]();
  $("#layer").innerHTML=S.panel?panel():"";
  const clair=S.panel==="dech"&&S.view==="dech";document.body.dataset.panel=S.panel?(clair?"clair":"1"):"";
- monterCartes();monterCarteOsm();
+ monterCartes();monterCarteOsm();monterCarteDepot();
 }
 const sortTh=(k,l,cls="")=>`<th class="${cls}" ${S.sort.k===k?`aria-sort="${S.sort.d>0?"ascending":"descending"}"`:""}><button data-sort="${k}">${l}${S.sort.k===k?(S.sort.d>0?I.up:I.down):I.sort}</button></th>`;
 

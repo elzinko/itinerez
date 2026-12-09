@@ -7,7 +7,7 @@ function accueil(){
  <div class="imp">
   <div class="card"><h3>Créer mon entreprise</h3>
    <label class="f">Nom de l'entreprise<input type="text" id="o-nom" autocomplete="organization" placeholder="ex. Collecte Seine et Loing"></label>
-   <label class="f">Adresse du dépôt (départ et retour des camions)<input type="text" id="o-depot" autocomplete="off" data-adr="" placeholder="N°, rue, code postal, commune"></label>
+   <label class="f">Adresse du dépôt (départ et retour des camions)<input type="text" id="o-depot" autocomplete="off" data-adr="" data-mixte data-lat="o-lat" data-lon="o-lon" placeholder="Adresse ou nom du lieu, puis choisissez"></label><input type="hidden" id="o-lat"><input type="hidden" id="o-lon">
    <p class="small muted">${CONFIG.essaiJours} jours d'essai gratuit, sans carte bancaire. Ensuite ${esc(CONFIG.prix)} par mois.</p>
    <button class="btn pri" data-act="oCreer" ${S.busy?"disabled":""}>Créer mon entreprise</button></div>
   <div class="card"><h3>J'ai un code d'accès</h3>
@@ -48,12 +48,12 @@ function compte(){const e=COMPTE.entreprise,a=COMPTE.abonnement,st=Facturation.e
   <p class="small">Appli chauffeur : <a href="${esc(lienChauffeur())}" target="_blank" rel="noopener">${esc(lienChauffeur())}</a></p>
   <div class="row"><button class="btn sm" data-act="copierLien">${I.copy}Copier le message pour un chauffeur</button></div></div>
  <div class="card"><h3>Dépôt</h3><p class="small muted">Les tournées partent du dépôt et y reviennent.</p>
-  ${fl("a-depot","Adresse",e.depot_adresse||"","text",'autocomplete="off" data-adr="" data-lat="a-lat" data-lon="a-lon"')}
-  ${aPos(DEPOT)?`<div class="map" style="height:170px">${(()=>{const tmp={id:"__depot",nom:"Dépôt",prenom:"",lat:DEPOT.lat,lon:DEPOT.lon,adr:e.depot_adresse,ville:""};F.push(tmp);const h=mapSVG([tmp.id],{h:170,route:false,labels:false,focus:true});F.pop();return h})()}</div><span class="small muted mono">Position : ${(+DEPOT.lat).toFixed(5)}, ${(+DEPOT.lon).toFixed(5)}</span>`:`<span class="small" style="color:var(--warn)">Position inconnue : indiquez l'adresse et enregistrez.</span>`}
+  ${fl("a-depot","Adresse ou nom du lieu",e.depot_adresse||"","text",'autocomplete="off" data-adr="" data-mixte data-lat="a-lat" data-lon="a-lon" placeholder="Tapez l\'adresse ou le nom de l\'entreprise, puis choisissez"')}
+  <div class="map" id="depotCarte" style="height:200px" ${aPos(DEPOT)?"":"hidden"}></div>
+  <span class="small muted" id="depotPos">${aPos(DEPOT)?`Position : <span class="mono">${(+DEPOT.lat).toFixed(5)}, ${(+DEPOT.lon).toFixed(5)}</span>. Déplacez le repère pour corriger.`:`<span style="color:var(--warn)">Position inconnue : tapez l'adresse et choisissez dans la liste.</span>`}</span>
   <details class="small"><summary>Corriger la position à la main</summary><div class="grid2" style="margin-top:8px">${fl("a-lat","Latitude",DEPOT.lat??"","text",'inputmode="decimal"')}${fl("a-lon","Longitude",DEPOT.lon??"","text",'inputmode="decimal"')}</div></details>
  </div>
  </div><div style="display:flex;flex-direction:column;gap:14px;min-width:0">
- ${typesCarte()}
  <div class="card"><h3>Administrateurs</h3><p class="small">${COMPTE.membres} compte${COMPTE.membres>1?"s":""} administrateur${COMPTE.membres>1?"s":""}.</p>
   ${S.invite?`<p class="note">Code d'invitation, valable 7 jours et une seule fois : <b class="mono">${esc(S.invite)}</b>. La personne crée son compte puis choisit « J'ai un code d'accès ».</p>`:""}
   <button class="btn sm" style="align-self:flex-start" data-act="inviter">${I.plus}Inviter un administrateur</button></div>
@@ -95,6 +95,28 @@ async function exporterXlsx(){await chargerScript("/vendor/xlsx/xlsx.full.min.js
  for(const [n,rows] of Object.entries(feuilles))XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{}]),n);
  telecharger(nomFichier("xlsx"),new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}))}
 
+/* Carte du dépôt (Compte) : suit le choix dans la liste, repère déplaçable pour ajuster la position. */
+let CARTE_DEPOT=null;
+const ZOOM_DEPOT=15; // quelques rues autour : assez pour reconnaître l'endroit, pas trop pour garder le quartier
+function monterCarteDepot(p){
+ const el=document.getElementById("depotCarte");
+ if(CARTE_DEPOT&&(!el||!document.body.contains(CARTE_DEPOT.map.getContainer()))){CARTE_DEPOT.map.remove();CARTE_DEPOT=null}
+ if(!el||typeof L==="undefined"||(CARTE_DEPOT&&!p))return;
+ p=p||(aPos({lat:num("a-lat"),lon:num("a-lon")})?{lat:num("a-lat"),lon:num("a-lon")}:aPos(DEPOT)?DEPOT:null);if(!p)return;
+ el.hidden=false;
+ if(CARTE_DEPOT){CARTE_DEPOT.mk.setLatLng([p.lat,p.lon]);CARTE_DEPOT.map.setView([p.lat,p.lon],ZOOM_DEPOT);return}
+ const map=L.map(el,{zoomControl:true,attributionControl:true});map.attributionControl.setPrefix("");
+ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+ const mk=L.marker([p.lat,p.lon],{draggable:true,title:"Dépôt",icon:L.divIcon({className:"",html:'<span class="pin depot">D</span>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(map);
+ mk.on("dragend",()=>{const c=mk.getLatLng();majPosDepot(c.lat,c.lng,"Repère déplacé : enregistrez pour garder cette position.")});
+ map.setView([p.lat,p.lon],ZOOM_DEPOT);CARTE_DEPOT={map,mk}}
+function majPosDepot(lat,lon,msg){const set=(id,v)=>{const e=$("#"+id);if(e)e.value=v};set("a-lat",(+lat).toFixed(6));set("a-lon",(+lon).toFixed(6));
+ const t=$("#depotPos");if(t)t.innerHTML=`Position : <span class="mono">${(+lat).toFixed(5)}, ${(+lon).toFixed(5)}</span>. ${esc(msg)}`}
+document.addEventListener("adresse-choisie",e=>{if(e.target.id!=="a-depot")return;const s=e.detail;
+ majPosDepot(s.lat,s.lon,"Adresse choisie : enregistrez pour la garder.");monterCarteDepot({lat:s.lat,lon:s.lon})});
+// Adresse retapée à la main : on oublie la position choisie, elle sera recherchée à l'enregistrement.
+document.addEventListener("input",e=>{const set=(id,v)=>{const x=$("#"+id);if(x)x.value=v??""};
+ if(e.target.id==="a-depot"){set("a-lat",DEPOT.lat);set("a-lon",DEPOT.lon)}else if(e.target.id==="o-depot"){set("o-lat","");set("o-lon","")}});
 const num=id=>{const x=parseFloat(String($("#"+id)?.value||"").replace(",","."));return Number.isFinite(x)?x:null};
 async function actionCompte(a,el){
  switch(a){
@@ -113,7 +135,7 @@ async function actionCompte(a,el){
   case "supprimerMoi":{if(!deuxFois("delMoi","Touchez encore « Supprimer mon compte » pour confirmer."))return true;
    S.busy=true;render();try{await actionServeur("supprimer_moi");Suivi.oublier();await sb.auth.signOut().catch(()=>{});location.replace("/?compte=supprime")}catch(e){S.busy=false;render();toast(messageErreur(e),5000)}return true}
   case "oCreer":{const nom=$("#o-nom").value.trim(),adr=$("#o-depot").value.trim();if(!nom){toast("Indiquez le nom de l'entreprise.");return true}
-   S.busy=true;render();try{let p=null;if(adr){try{p=await geocoder(adr)}catch(e){}}
+   const oLat=num("o-lat"),oLon=num("o-lon");S.busy=true;render();try{let p=oLat!=null&&oLon!=null?{lat:oLat,lon:oLon}:null;if(adr&&!p){try{p=await geocoder(adr)}catch(e){}}
     const {error}=await sb.rpc("creer_entreprise",{p_nom:nom,p_depot_adresse:adr,p_lat:p?p.lat:null,p_lon:p?p.lon:null});if(error)throw error;
     await recharger();Suivi.identifier(S.uid,EID(),"essai");Suivi.evenement("entreprise_creee");S.view=aPos(DEPOT)?"planning":"compte";toast("Entreprise créée. Bon essai !")}catch(e){toast(messageErreur(e),4500)}finally{S.busy=false;render()}return true}
   case "oCode":{const c=$("#o-code").value.trim();if(!c){toast("Indiquez le code.");return true}

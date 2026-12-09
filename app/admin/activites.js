@@ -24,16 +24,18 @@
  document.addEventListener("pointerup",fin);document.addEventListener("pointercancel",fin);
 })();
 
-/* ---------- types d'intervention : éditeur (Compte) ----------
+/* ---------- types d'intervention : éditeur (onglet Types) ----------
    Nom, couleur, durée sur place. Un type archivé n'est plus proposé mais reste sur les fiches et tournées existantes. */
 const COULEURS=["#2f6fdf","#1f9d6b","#e0832f","#c2410c","#8b5cf6","#db2777","#0891b2","#6b7280"];
 const typesActifs=keep=>TYPES.filter(y=>!y.archive||y.id===keep);
 const optionsTypes=(cur,vide="Aucun")=>`<option value="">${vide}</option>${typesActifs(cur).map(y=>`<option value="${y.id}" ${y.id===cur?"selected":""}>${esc(y.nom)}${y.archive?" (archivé)":""}</option>`).join("")}`;
-function typesCarte(){const act=TYPES.filter(y=>!y.archive),arc=TYPES.filter(y=>y.archive);
- const ligne=y=>`<li><button class="tyl" data-type="${y.id}">${typeChip(y.id,true)}<span class="grow"><b>${esc(y.nom)}</b>${y.descr?`<br><span class="small muted">${esc(y.descr)}</span>`:""}</span><span class="small muted mono nw">${y.duree} min</span></button></li>`;
- return `<div class="card" id="types"><div class="between"><h3>Types d'intervention</h3><button class="btn sm" data-act="newType" ${BASE_0012?"":"disabled"}>${I.plus}Ajouter</button></div>
- <p class="small muted">Chaque fiche et chaque tournée peut avoir un type. La durée sur place sert à estimer les heures de passage.</p>
- ${!BASE_0012?`<p class="note">La base doit être mise à jour pour enregistrer les types d'intervention.</p>`:act.length?`<ul class="tylist">${act.map(ligne).join("")}</ul>`:`<p class="small">Aucun type pour l'instant.</p>`}
+function typesVue(){const act=TYPES.filter(y=>!y.archive),arc=TYPES.filter(y=>y.archive);
+ const usage=y=>{const nf=F.filter(f=>f.type_id===y.id).length,nc=(y.champs||[]).length;return [`${y.duree} min sur place`,`${nc} champ${nc>1?"s":""}`,`${nf} fiche${nf>1?"s":""}`].join(" · ")};
+ const ligne=y=>`<li><button class="tyl" data-type="${y.id}">${typeChip(y.id,true)}<span class="grow"><b>${esc(y.nom)}</b>${y.descr?`<br><span class="small muted">${esc(y.descr)}</span>`:""}</span><span class="small muted nw">${usage(y)}</span></button></li>`;
+ return `<div class="head"><div><h2>Types d'intervention</h2><p class="lead small">Chaque fiche et chaque tournée peut avoir un type, avec ses propres champs. La durée sur place sert à estimer les heures de passage.</p></div>
+ <button class="btn pri" data-act="newType" ${BASE_0012?"":"disabled"}>${I.plus}Nouveau type</button></div>
+ <div class="card" id="types">
+ ${!BASE_0012?`<p class="note">La base doit être mise à jour pour enregistrer les types d'intervention.</p>`:act.length?`<ul class="tylist">${act.map(ligne).join("")}</ul>`:`<p class="small">Aucun type pour l'instant. Créez-en un pour chaque activité (collecte, livraison, enlèvement…).</p>`}
  ${arc.length?`<details class="small"><summary>Archivés (${arc.length})</summary><ul class="tylist">${arc.map(ligne).join("")}</ul></details>`:""}</div>`}
 function typePanel(){const y=S.form,neu=!TY(y.id),nf=F.filter(f=>f.type_id===y.id).length,nt=TOURS.filter(t=>t.type===y.id).length;
  return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Type d'intervention">
@@ -242,7 +244,7 @@ function syntheseAdmin(){const t=T(S.synthId);if(!t)return `<div class="empty">T
   <div><h3>Kilomètres</h3><p>Compteur : ${t.kmDep!=null?nb(t.kmDep):"—"} → ${t.kmRet!=null?nb(t.kmRet):"—"}<br><b>${nb(kt.km)} km</b> ${kt.reel?"(au compteur)":"(estimés)"}</p></div>
   <div><h3>Étapes</h3><p>${s.faits.length} faite${s.faits.length>1?"s":""} · ${s.pasFaits.length} pas faite${s.pasFaits.length>1?"s":""} · ${s.sautes.length} pas allé${s.sautes.length>1?"s":""}${s.restants.length?` · ${s.restants.length} non traitée${s.restants.length>1?"s":""}`:""}</p></div>
  </div>
- <div class="sgrid deux"><div><h3>Ramassé</h3>${s.cats.length?`<table class="dt syn">${s.cats.map(e=>`<tr><th>${esc(e.lib)}</th><td class="mono">${valUnite(e)}</td></tr>`).join("")}</table>`:`<p class="small muted">Aucune quantité saisie. Rangez les champs « nombre » des types dans une catégorie (Compte, Types d'intervention).</p>`}</div>
+ <div class="sgrid deux"><div><h3>Ramassé</h3>${s.cats.length?`<table class="dt syn">${s.cats.map(e=>`<tr><th>${esc(e.lib)}</th><td class="mono">${valUnite(e)}</td></tr>`).join("")}</table>`:`<p class="small muted">Aucune quantité saisie. Rangez les champs « nombre » des types dans une catégorie (onglet Types).</p>`}</div>
   <div><h3>Autres totaux</h3>${s.autres.length?`<table class="dt syn">${s.autres.map(e=>`<tr><th>${esc(e.lib)}</th><td class="mono">${valUnite(e)}</td></tr>`).join("")}</table>`:`<p class="small muted">—</p>`}</div></div>
  <h3>Remarque du chauffeur</h3><p class="remarque">${t.remarque?esc(t.remarque).replace(/\n/g,"<br>"):'<span class="muted">Aucune remarque.</span>'}</p>
  <h3>Détail des interventions</h3>

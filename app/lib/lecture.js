@@ -257,6 +257,13 @@ async function chercherLieux(q){
   return(j.features||[]).map(x=>{const p=x.properties||{},rue=[p.housenumber,p.street].filter(Boolean).join(" ");
    return{nom:p.name||"",rue:rue||(p.type==="street"?p.name||"":""),cp:p.postcode||"",ville:p.city||p.locality||p.district||"",lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0],
     label:[p.name,rue,[p.postcode,p.city].filter(Boolean).join(" ")].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ")}}).filter(x=>x.label)}catch(e){return[]}}
+/** Adresses (Base Adresse Nationale) et lieux nommés (OpenStreetMap) : on trouve le dépôt par son adresse
+    ou par le nom de l'entreprise, de la zone d'activité… */
+async function suggererMixte(q){
+ const [a,l]=await Promise.all([suggererAdresses(q),chercherLieux(q)]),vus=new Set(),out=[];
+ const cle=s=>s.label.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g,"");
+ for(const s of [...a.slice(0,4),...l.slice(0,4)]){const k=cle(s);if(!k||vus.has(k))continue;vus.add(k);out.push(s)}
+ return out.slice(0,7)}
 if(typeof document!=="undefined")(()=>{let box=null,cible=null,liste=[],minuteur=0,n=0,actif=-1;
  const h=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
  const fermer=()=>{if(box)box.remove();box=null;liste=[];actif=-1};
@@ -267,10 +274,11 @@ if(typeof document!=="undefined")(()=>{let box=null,cible=null,liste=[],minuteur
   const l=cible.dataset.lieu;
   if(l!==undefined){cible.value=s.label;if(s.nom)set(l+"-nom",s.nom);set(l+"-adr",s.rue);set(l+"-cp",s.cp);set(l+"-ville",s.ville);set(l+"-lat",s.lat);set(l+"-lon",s.lon)}
   else if(p){cible.value=s.rue;set(p+"-cp",s.cp);set(p+"-ville",s.ville)}else cible.value=s.label;
-  set(cible.dataset.lat,s.lat);set(cible.dataset.lon,s.lon);fermer()};
+  set(cible.dataset.lat,s.lat);set(cible.dataset.lon,s.lon);const el=cible;fermer();
+  el.dispatchEvent(new CustomEvent("adresse-choisie",{bubbles:true,detail:s}))};
  document.addEventListener("input",e=>{const el=e.target;if(!(el instanceof HTMLInputElement)||!(el.hasAttribute("data-adr")||el.hasAttribute("data-lieu")))return;cible=el;clearTimeout(minuteur);
   const q=el.value.trim();if(q.length<4){fermer();return}
-  minuteur=setTimeout(async()=>{const k=++n,l=await(el.hasAttribute("data-lieu")?chercherLieux(q):suggererAdresses(q));if(k!==n||cible!==el||document.activeElement!==el)return;liste=l;actif=-1;l.length?montrer():fermer()},250)});
+  minuteur=setTimeout(async()=>{const k=++n,l=await(el.hasAttribute("data-lieu")?chercherLieux(q):el.hasAttribute("data-mixte")?suggererMixte(q):suggererAdresses(q));if(k!==n||cible!==el||document.activeElement!==el)return;liste=l;actif=-1;l.length?montrer():fermer()},250)});
  document.addEventListener("keydown",e=>{if(!box||e.target!==cible)return;
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();actif=(actif+(e.key==="ArrowDown"?1:liste.length-1))%liste.length;montrer()}
   else if(e.key==="Enter"&&actif>=0){e.preventDefault();choisir(liste[actif])}else if(e.key==="Escape"){e.stopPropagation();fermer()}},true);

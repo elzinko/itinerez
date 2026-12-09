@@ -218,7 +218,7 @@ function monterCartes(){
    L.polyline(l.g,{color:"#fff",weight:isCur?9:6,opacity:hasCur&&!isCur?.35:.8,interactive:false}).addTo(map);
    L.polyline(l.g,{color:isCur?col("--signal"):col("--accent"),weight:isCur?5:3.5,opacity:hasCur&&!isCur?.45:1,dashArray:l.straight?"5 7":null,interactive:false}).addTo(map);
    l.g.forEach(p=>b.push(p))});
-  if(o.route!==false&&aPos(DEPOT)&&!o.focus){L.marker([DEPOT.lat,DEPOT.lon],{icon:L.divIcon({className:"",html:'<span class="pin depot">D</span>',iconSize:[24,24],iconAnchor:[12,12]}),title:"Dépôt"}).addTo(map);b.push([DEPOT.lat,DEPOT.lon])}
+  if((o.route!==false||o.depot)&&aPos(DEPOT)&&!o.focus){L.marker([DEPOT.lat,DEPOT.lon],{icon:L.divIcon({className:"",html:'<span class="pin depot">D</span>',iconSize:[24,24],iconAnchor:[12,12]}),title:"Dépôt"}).addTo(map);b.push([DEPOT.lat,DEPOT.lon])}
   pts.forEach((p,i)=>{if(!aPos(p))return;const mk=L.marker([p.lat,p.lon],{icon:marqueur(p,i,o),title:p.isDech?p.nom:fullName(p),zIndexOffset:o.cur===i?1000:0}).addTo(map);
    if(o.act)mk.on("click",()=>document.dispatchEvent(new CustomEvent("carte-choix",{detail:{act:o.act,i,id:ids[i]}})));b.push([p.lat,p.lon])});
   const Z=MZ[key]||(MZ[key]={});
@@ -226,7 +226,9 @@ function monterCartes(){
   if(Z.view&&Z.cur===o.cur&&Z.whole2===Z.whole)map.setView(Z.view.c,Z.view.z,{animate:false});
   else if(o.focus&&pts[0]&&aPos(pts[0]))map.setView([pts[0].lat,pts[0].lon],15);
   else if(fitCur)map.fitBounds(L.latLngBounds(legs[o.cur].g),{padding:[34,34],maxZoom:17});
-  else if(b.length)map.fitBounds(L.latLngBounds(b),{padding:[24,24],maxZoom:16});
+  else if(b.length>1)map.fitBounds(L.latLngBounds(b),{padding:[24,24],maxZoom:15});
+  else if(b.length)map.setView(b[0],14);
+  else if(aPos(DEPOT))map.setView([DEPOT.lat,DEPOT.lon],12); // rien à montrer : la carte s'ouvre sur le dépôt
   else map.setView([46.6,2.4],5);
   Z.cur=o.cur;Z.whole2=Z.whole;
   map.on("moveend",()=>{Z.view={c:map.getCenter(),z:map.getZoom()}});

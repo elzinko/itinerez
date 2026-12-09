@@ -15,7 +15,7 @@ function dechView(){
 /** Carte principale, avec la liste dessous. Un clic sur un nom ou sur un repère ouvre la fiche dans le panneau de droite. */
 function dechCarteListe(){
  const sel=S.panel==="dech"&&S.form?S.form.id:"";
- return `<div class="dsplit"><div class="map dcarte">${mapSVG(DECH.map(d=>"D:"+d.id),{h:420,route:false,labels:true,act:"dechFiche"})}</div><div class="dliste" role="list">${DECH.map(d=>{const c=creneauxJour(d.horaires,TODAY),nf=F.filter(f=>f.dech===d.id).length;
+ return `<div class="dsplit"><div class="map dcarte">${mapSVG(DECH.map(d=>"D:"+d.id),{h:420,route:false,depot:true,labels:true,act:"dechFiche"})}</div><div class="dliste" role="list">${DECH.map(d=>{const c=creneauxJour(d.horaires,TODAY),nf=F.filter(f=>f.dech===d.id).length;
   return `<button type="button" class="dl${d.id===sel?" on":""}" role="listitem" data-dech="${d.id}"${d.id===sel?' aria-current="true"':""}><span class="pin dech">Dé</span><span class="grow"><b>${esc(d.nom)}</b><br><span class="small muted">${esc([d.adr,[d.cp,d.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"Adresse à compléter")}</span><br><span class="small">${c==null?'<span class="muted">Horaires non renseignés</span>':`<span class="chip ${c.length?"ok":""}">${c.length?"Ouverte aujourd'hui":"Fermée aujourd'hui"}</span>`} <span class="muted">· ${nf} fiche${nf>1?"s":""}</span></span>${aPos(d)?"":'<br><span class="small" style="color:var(--bad)">Pas placée sur la carte</span>'}</span></button>`}).join("")}</div></div>`}
 document.addEventListener("carte-choix",e=>{const {act,id}=e.detail||{};if(act!=="dechFiche"||!id)return;const d=D(String(id).replace(/^D:/,""));if(!d)return;S.form={...d};S.panel="dech";S.confirm=false;render()});
 
