@@ -182,8 +182,8 @@ const nomModele=t=>t.modele||"Tournée type";
 function boutonsModeles(){if(!MODELES.length)return"";
  return MODELES.map(m=>`<button class="fitem tadd" data-act="lancerModele" data-id="${m.id}" title="Crée une tournée ce jour d'après la tournée type">${I.route}<span>Lancer « ${esc(nomModele(m))} »</span></button>`).join("")}
 function carteModeles(){if(!BASE_0012)return"";
- return `<div class="card"><div class="between"><h3>Tournées types</h3><button class="btn ghost sm" data-act="newModele">${I.plus}Nouvelle tournée type</button></div>
- ${MODELES.length?`<ul class="unp">${MODELES.map(m=>`<li><button class="go" data-modele="${m.id}">${typeChip(m.type,true)} <b>${esc(nomModele(m))}</b><span>${m.ids.length} client${m.ids.length>1?"s":""}${m.cam?" · "+esc(CAMn(m.cam)):""}${m.ch?" · "+esc(CHn(m.ch)):""}</span></button><button class="btn sm" data-act="lancerModele" data-id="${m.id}">${I.route}Lancer</button></li>`).join("")}</ul>`
+ return `<div class="card"><div class="between"><h3>Tournées types</h3><button class="btn ghost sm" data-act="newModele" title="Nouvelle tournée type">${I.plus}<span class="lbl">Nouvelle</span></button></div>
+ ${MODELES.length?`<ul class="unp">${MODELES.map(m=>`<li><button class="go" data-modele="${m.id}"><b>${typeChip(m.type,true)} ${esc(nomModele(m))}</b><span>${m.ids.length} client${m.ids.length>1?"s":""}${m.cam?" · "+esc(CAMn(m.cam)):""}${m.ch?" · "+esc(CHn(m.ch)):""}</span></button><button class="btn sm" data-act="lancerModele" data-id="${m.id}">${I.route}Lancer</button></li>`).join("")}</ul>`
  :`<p class="small muted">Une tournée que vous refaites souvent (mêmes points, même ordre) ? Gardez-la comme tournée type, puis relancez-la en un geste autant de fois que nécessaire.</p>`}</div>`}
 async function enregistrerModele(d){const sel=F.filter(f=>d.sel.has(f.id)).map(f=>f.id);let ids=ordreCourant(d,sel);const cle=sel.slice().sort().join()+"|"+d.dech+"|"+d.cam;
  if(MODELES.some(m=>m.id!==d.id&&m.modele.toLowerCase()===d.modele.toLowerCase())){toast("Une tournée type porte déjà ce nom.");return}

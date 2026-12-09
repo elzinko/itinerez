@@ -415,13 +415,13 @@ document.addEventListener("click",async e=>{
   case "yesDelEq":{const id=S.form.id;await enr(async()=>{await supprimer("equipiers",id);EQ=EQ.filter(c=>c.id!==id);TOURS.forEach(t=>t.eq=(t.eq||[]).filter(x=>x!==id));S.panel=null;S.confirm=false},"Équipier retiré");break}
   case "unplan":readTd();S.td.date="";render();break;
   case "planOn":{const t=T(el.dataset.id);await enr(async()=>{await sauver("tournees",{...t,date:S.pday});t.date=S.pday},`« ${tName(t)} » planifiée le ${fdate(S.pday)}`);break}
-  case "pday":{S.pday=el.dataset.d;if(S.tmode==="semaine"&&el.closest(".days"))S.tmode="jour";const w=monday(S.pday);if(S.pday<S.pstart||S.pday>addDays(S.pstart,6))S.pstart=w;S.cal=null;render();break}
+  case "pday":{S.pday=el.dataset.d;if(S.tmode!=="semaine"&&el.closest(".days"))S.tmode="jour";const w=monday(S.pday);if(S.pday<S.pstart||S.pday>addDays(S.pstart,6))S.pstart=w;S.cal=null;render();break}
   case "tfilt":S.tfo=!S.tfo;render();break;
   case "tstat":S.tst=S.tst===el.dataset.v?"":el.dataset.v;render();break;
   case "ftf":S.tf=S.tf===el.dataset.v?"":el.dataset.v;render();break;
   case "fclear":S.ville=S.tf=S.fty="";render();break;
   case "tclear":S.tch=S.tcam=S.tst="";render();break;
-  case "pwk":S.pstart=addDays(S.pstart,+el.dataset.n);render();break;
+  case "pwk":S.pstart=addDays(S.pstart,+el.dataset.n);S.pday=addDays(S.pday,+el.dataset.n);S.cal=null;render();break;
   case "cal":S.cal=S.cal?null:S.pday.slice(0,7);render();break;
   case "calm":{const x=new Date(S.cal+"-15T12:00:00");x.setMonth(x.getMonth()+(+el.dataset.n));S.cal=dateLocale(x).slice(0,7);render();break}
   case "pmode":S.pmode=el.dataset.m;render();break;

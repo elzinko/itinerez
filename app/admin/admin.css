@@ -220,3 +220,6 @@ details.warnc summary{cursor:pointer;list-style:none;display:flex;align-items:ce
 .smini.warn{border-left-color:var(--warn)}.smini.sp{border-left-color:var(--sp)}.smini.info{border-left-color:var(--accent)}.smini.ok{border-left-color:var(--ok,#1f9d6b)}
 .svide{padding:4px}
 @media (max-width:900px){.semaine{grid-template-columns:1fr}.scol{min-height:0}.shead{justify-content:flex-start}}
+.days.wk .dcell{background:color-mix(in srgb,var(--sp) 12%,var(--surface2))}
+.jside .card .warnc{margin-top:4px}
+.days.wk .dcell.on{background:var(--sp)}
