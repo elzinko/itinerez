@@ -11,7 +11,7 @@ const depuisTour=t=>({id:t.id,entreprise_id:EID(),date:t.date||null,chauffeur_id
  type_id:t.type||null,depart:t.depart||"",modele:t.modele||"",...(t.gain!==undefined?{gain_km:t.gain}:{})});
 const CHAMPS={
  fiches:["id","nom","prenom","tel","email","adr","cp","ville","infos","notes","dech","lat","lon","cree","type_id","donnees"],
- types_intervention:["id","nom","descr","couleur","duree","archive","ordre","champs"],
+ types_intervention:["id","nom","descr","couleur","duree","archive","ordre","champs","en_ligne"],
  chauffeurs:["id","nom","tel","code"],equipiers:["id","nom","tel"],
  dechetteries:["id","nom","adr","cp","ville","tel","horaires","infos","lat","lon","tags"]
 };
@@ -67,12 +67,15 @@ async function chargerTout(){if(HORS_CACHE)return;
  // Tables ajoutées par la mise à jour 0012 : absentes tant que le script n'est pas passé.
  const [y,p]=await Promise.all([q("types_intervention").order("ordre").order("nom"),sb.from("preuves").select("id,tournee_id,arret,prise_le").eq("entreprise_id",EID())].map(x=>x.then(r=>r,e=>({error:e}))));
  TYPES=y.error?[]:y.data;PREUVES=p.error?[]:p.data;BASE_0012=!y.error;
+ // Demandes en ligne et mails aux clients (mise à jour 0015) : listes vides tant que le script n'est pas passé.
+ const [dm,cr]=await Promise.all([q("demandes").order("cree_le",{ascending:false}),q("courriels").order("cree_le",{ascending:false}).limit(200)].map(x=>x.then(r=>r,e=>({error:e}))));
+ DEMANDES=dm.error?[]:dm.data;COURRIELS=cr.error?[]:cr.data;BASE_0015=!dm.error;
  F=f.data.map(x=>({...x,dech:x.dech||"",cree:x.cree,donnees:x.donnees||{}}));CH=c.data;EQ=e.data;CAM=k.data.map(x=>({id:x.id,nom:x.nom,desc:x.descr,immat:x.immat,veh:x.vehicule||null}));
  DECH=d.data;const tt=t.data.map(versTour);TOURS=tt.filter(x=>!x.modele);MODELES=tt.filter(x=>x.modele).sort((a,b)=>a.modele.localeCompare(b.modele,"fr"));LEGS.clear();TOURS.forEach(x=>retenirTrace(x.trace));
  appliquerAttente();memoriser();
 }
 /* Base pas encore à jour : une colonne récente absente (« Could not find the 'x' column ») est retirée et l'envoi refait. */
-let BASE_0012=true,PREUVES=[],MODELES=[];
+let BASE_0012=true,PREUVES=[],MODELES=[],DEMANDES=[],COURRIELS=[],BASE_0015=true;
 async function upsertSouple(table,rows){rows=[].concat(rows);let r;
  for(let n=0;n<6;n++){try{r=await sb.from(table).upsert(rows)}catch(e){return{error:e}}
   const m=r.error&&/'([a-z_]+)' column/i.exec(r.error.message||"");if(!m||!rows.some(x=>m[1] in x))return r;

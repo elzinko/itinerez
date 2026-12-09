@@ -168,3 +168,16 @@ Le compteur proposé au départ est le dernier relevé du camion ; un relevé pl
 
 Les champs « remplit » (volumes, paiement…) sont gardés dans la tournée (`tournees.saisies` : `{fiche: {champ: valeur}}`), plus sur la fiche : chaque passage garde ses valeurs, visibles dans l'historique de la fiche et corrigeables au bureau (bouton des saisies sur chaque étape d'une tournée envoyée). La fiche ne garde que les champs du bureau et ceux montrés au chauffeur.
 « Volumes de déchets » dans l'éditeur de type ajoute un champ m³ par catégorie. Le Bilan liste les fiches d'intervention de la période, par type : export Excel avec en-têtes (une ligne par intervention : date, équipe, client, chaque champ du type, statut, photo, remarque) et version imprimable (une page par fiche, PDF possible), pour les renvoyer au syndicat de collecte.
+
+## Demandes en ligne et mails aux clients (migration 0015)
+- Le bureau ouvre un formulaire public (onglet Demandes) : `demande.html?f=<lien>`, lien secret propre à l'entreprise, que l'on peut fermer ou changer. Intégrable en `<iframe>` (seule page autorisée en cadre, voir `vercel.json`).
+- Seuls les types cochés « Proposé dans le formulaire en ligne » sont proposés, avec les champs cochés « Demandé au client » (jamais les champs remplis par le chauffeur). La base filtre aussi : un champ non prévu envoyé par le formulaire est ignoré.
+- Pas de compte client : à l'envoi, le client reçoit un lien de suivi `demande.html?s=<code>` (64 caractères) et peut annuler tant que l'intervention n'est pas faite.
+- Accepter crée la fiche (ou reprend celle qui a le même téléphone). Quand une tournée datée part chez le chauffeur, `prevenir_passages` annonce un créneau autour de l'heure d'arrivée prévue (30 min avant, 60 min après par défaut, réglable). « Fait » chez le chauffeur passe la demande à « faite » (déclencheur sur `tournees.statuts`).
+- Anti-abus : 40 demandes par heure et par entreprise, 3 par quart d'heure pour un même mail ou téléphone, champ piège pour les robots. Conservation : demandes closes effacées après 12 mois, mails après 6 mois (`purger_demandes`, pg_cron).
+- Mails : file `courriels` (confirmation, passage, fait, refus), textes écrits par la base. La fonction Edge `courriels` vide la file ; l'appli l'appelle après chaque action. Secrets : `MAIL_FOURNISSEUR` (`brevo` par défaut, ou `resend`), `MAIL_CLE`, `MAIL_EXPEDITEUR` (adresse validée chez le service), `SITE_URL`. Sans clé, les mails restent « en attente », lisibles dans l'onglet Demandes.
+- Déploiement : `supabase functions deploy courriels --no-verify-jwt`.
+
+## Tournée créée par le chauffeur (migration 0016, phase de test)
+- Compte > Phase de test : « Les chauffeurs créent eux-mêmes leur tournée du jour » (`entreprises.chauffeur_import`, fermé par défaut).
+- Appli chauffeur : « Créer ma tournée du jour » lit les photos ou PDF sur le téléphone (même lecture que le bureau, `lireDocument` dans `lib/lecture.js`), place les adresses, calcule l'ordre de passage, puis `chauffeur_creer_tournee` enregistre les fiches (reprise par téléphone) et la tournée du jour, envoyée au chauffeur, véhicule = le dernier qu'il a utilisé. « Je pars » la démarre.

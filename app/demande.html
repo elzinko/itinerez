@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Demande d'intervention</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f6b4f">
+<link rel="icon" href="/icone.svg">
+<link rel="stylesheet" href="/vendor/fonts/fonts.css">
+<link rel="stylesheet" href="/lib/commun.css">
+<style>
+body{--sp:var(--accent);--sp-ink:var(--accent-ink)}
+.wrap{width:100%;max-width:600px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 16px 40px;display:flex;flex-direction:column;gap:16px}
+h1{font:700 1.6rem/1.15 var(--f-display);margin:0;text-transform:uppercase}
+form{display:flex;flex-direction:column;gap:12px}
+.types{display:grid;gap:8px}
+.types label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.types label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.types input{flex:none;width:18px;height:18px;margin:2px 0 0}
+.types i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.err{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 12px;font-size:.92rem}
+.ok{background:var(--ok-bg);color:var(--ok);border-radius:8px;padding:10px 12px}
+.pot{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ck{display:flex;gap:10px;align-items:flex-start;font-size:.9rem}
+.ck input{flex:none;width:18px;height:18px;margin:2px 0 0}
+.etapes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.etapes li{display:flex;gap:12px;align-items:flex-start;color:var(--muted)}
+.etapes li b{display:block;color:inherit}
+.etapes li::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--line);margin-top:3px}
+.etapes li.fait{color:var(--ink)}.etapes li.fait::before{background:var(--accent);border-color:var(--accent)}
+.etapes li.ici{color:var(--ink)}.etapes li.ici::before{border-color:var(--accent);box-shadow:0 0 0 3px var(--ok-bg)}
+.grand{font:700 1.25rem/1.3 var(--f-display)}
+footer{text-align:center;font-size:.8rem;color:var(--muted);padding:8px 16px 24px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap" id="page"><p class="muted">Chargement…</p></div>
+<footer>Service fourni par <a href="/" target="_blank" rel="noopener">Itinerez</a> · <a href="/confidentialite.html" target="_blank" rel="noopener">Données personnelles</a></footer>
+<script src="/vendor/supabase/supabase.js"></script>
+<script src="/lib/config.js"></script>
+<script src="/lib/demo.js"></script>
+<script src="/lib/commun.js"></script>
+<script src="/lib/lecture.js"></script>
+<script>
+/* Page publique : formulaire de demande (?f=<lien de l'entreprise>) et suivi d'une demande (?s=<code de suivi>).
+   Pas de compte client : le lien de suivi est envoyé par mail. */
+const sb=typeof DEMO_SB!=="undefined"&&DEMO_SB?DEMO_SB:supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseCle,{auth:{persistSession:false}});
+const q=new URLSearchParams(location.search),P=document.getElementById("page");
+let FORM=null;
+const contact=x=>[x.tel&&`<a href="tel:${esc(x.tel.replace(/\s/g,""))}">${esc(x.tel)}</a>`,x.email&&`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`].filter(Boolean).join(" · ");
+const jfr=d=>new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+const fermer=m=>{P.innerHTML=`<div class="card"><h1>Demande d'intervention</h1><p>${m}</p></div>`};
+const relancerMails=()=>{try{sb.functions&&sb.functions.invoke("courriels",{body:{}}).catch(()=>{})}catch(e){}};
+
+async function formulaire(lien){
+ const {data,error}=await sb.rpc("demande_formulaire",{p_lien:lien});
+ if(error){fermer("Le service est momentanément indisponible. Réessayez un peu plus tard.");return}
+ if(!data){fermer("Ce formulaire n'est pas ouvert. Contactez directement l'entreprise.");return}
+ FORM=data;document.title="Demande d'intervention · "+data.entreprise;
+ const types=data.types||[];
+ P.innerHTML=`<div><p class="small muted" style="margin:0 0 4px">${esc(data.entreprise)}</p><h1>Demande d'intervention</h1></div>
+ ${data.texte?`<p class="note">${esc(data.texte).replace(/\n/g,"<br>")}</p>`:""}
+ <form id="f" class="card" novalidate>
+  ${types.length>1?`<div class="f"><span>Votre demande</span><div class="types">${types.map((y,i)=>`<label><input type="radio" name="type" value="${y.id}" ${i?"":"checked"}><span><b><i style="background:${esc(y.couleur)}"></i>${esc(y.nom)}</b>${y.descr?`<br><span class="small muted">${esc(y.descr)}</span>`:""}</span></label>`).join("")}</div></div>`
+   :types.length?`<input type="hidden" name="type" value="${types[0].id}"><p class="chip info" style="align-self:flex-start">${esc(types[0].nom)}</p>`:""}
+  <label class="f">Qu'y a-t-il à faire ?<textarea id="details" placeholder="Objets, quantités, accès…" maxlength="3000"></textarea></label>
+  <div id="champs"></div>
+  <div class="grid2"><label class="f">Nom<input type="text" id="nom" autocomplete="family-name" maxlength="120" required></label><label class="f">Prénom<input type="text" id="prenom" autocomplete="given-name" maxlength="120"></label></div>
+  <label class="f">Adresse d'intervention<input type="text" id="p" data-adr="p" data-lat="lat" data-lon="lon" autocomplete="off" placeholder="N° et rue" maxlength="300"></label>
+  <div class="grid2"><label class="f">Code postal<input type="text" id="p-cp" inputmode="numeric" autocomplete="postal-code" maxlength="10"></label><label class="f">Commune<input type="text" id="p-ville" autocomplete="address-level2" maxlength="120"></label></div>
+  <input type="hidden" id="lat"><input type="hidden" id="lon">
+  <div class="grid2"><label class="f">Téléphone<input type="tel" id="tel" autocomplete="tel" maxlength="40"></label><label class="f">E-mail<input type="email" id="email" autocomplete="email" maxlength="200"></label></div>
+  <p class="small muted" style="margin:-4px 0 0">Avec votre e-mail, vous recevez la confirmation, puis le jour et l'heure de passage.</p>
+  <label class="f">Vos disponibilités (facultatif)<textarea id="souhait" placeholder="ex. plutôt le matin, pas le mercredi" maxlength="1000" style="min-height:60px"></textarea></label>
+  <label class="pot" aria-hidden="true">Ne pas remplir<input type="text" id="site" tabindex="-1" autocomplete="off"></label>
+  <label class="ck"><input type="checkbox" id="rgpd"><span>J'accepte que ${esc(data.entreprise)} utilise ces informations pour traiter ma demande et me tenir informé·e de son avancement. <a href="/confidentialite.html" target="_blank" rel="noopener">En savoir plus</a></span></label>
+  <div id="msg" role="status"></div>
+  <button class="btn pri full" type="submit">Envoyer ma demande</button>
+ </form>
+ ${contact(data)?`<p class="small muted" style="text-align:center">Une question ? ${contact(data)}</p>`:""}`;
+ const choisi=()=>{const id=(document.querySelector("[name=type]:checked")||document.querySelector("[name=type]")||{}).value,y=types.find(x=>x.id===id);return{y,cs:(y&&y.champs)||[]}};
+ const champs=()=>{const {cs}=choisi();
+  document.getElementById("champs").innerHTML=cs.length?`<div class="grid2">${cs.map(c=>`<div${c.type==="long"||c.type==="multiple"?' style="grid-column:1/-1"':""}>${saisieChamp(c,"","dc-")}</div>`).join("")}</div>`:""};
+ champs();document.querySelectorAll("[name=type]").forEach(r=>r.onchange=champs);
+ document.getElementById("f").onsubmit=async e=>{e.preventDefault();const v=id=>document.getElementById(id).value.trim(),msg=document.getElementById("msg");msg.className="";msg.textContent="";
+  if(v("site"))return;  // robot
+  const err=m=>{msg.className="err";msg.textContent=m};
+  if(!v("nom"))return err("Indiquez votre nom.");if(!v("p")&&!v("p-ville"))return err("Indiquez l'adresse d'intervention.");
+  if(!v("tel")&&!v("email"))return err("Indiquez un téléphone ou un e-mail pour vous joindre.");
+  if(!document.getElementById("rgpd").checked)return err("Cochez la case d'accord pour envoyer la demande.");
+  const {y,cs}=choisi();
+  const donnees={};cs.forEach(c=>{const x=lireChamp(c,"dc-");if(!vide(x))donnees[c.id]=x});
+  const lat=parseFloat(v("lat")),lon=parseFloat(v("lon"));
+  const b=e.target.querySelector("[type=submit]");b.disabled=true;
+  try{const {data:suivi,error}=await sb.rpc("demande_envoyer",{p_lien:lien,p_d:{type_id:y?y.id:null,nom:v("nom"),prenom:v("prenom"),adr:v("p"),cp:v("p-cp"),ville:v("p-ville"),
+    lat:Number.isFinite(lat)?lat:null,lon:Number.isFinite(lon)?lon:null,tel:v("tel"),email:v("email"),details:v("details"),souhait:v("souhait"),donnees,consentement:true}});
+   if(error)throw error;relancerMails();
+   history.replaceState(null,"","?s="+suivi);suiviPage(suivi,true)}
+  catch(x){err(/fetch|network/i.test(x.message||"")?"Pas de connexion Internet. Réessayez.":x.message||String(x));b.disabled=false}};
+}
+
+async function suiviPage(code,neuf){
+ const {data,error}=await sb.rpc("demande_suivi",{p_suivi:code});
+ if(error){fermer("Le service est momentanément indisponible. Réessayez un peu plus tard.");return}
+ if(!data){fermer("Demande introuvable. Vérifiez le lien reçu par e-mail.");return}
+ const d=data,s=d.statut,prevu=d.passage_date&&d.passage_debut!=null;
+ document.title="Votre demande · "+d.entreprise;
+ const et=[["Demande reçue",new Date(d.cree_le).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})],
+  ["Demande acceptée",s==="nouvelle"?"En cours d'examen":""],
+  ["Passage prévu",prevu?`Le ${jfr(d.passage_date)} entre ${hfr(d.passage_debut)} et ${hfr(d.passage_fin)}`:"Le jour vous sera indiqué par e-mail"],
+  ["Intervention faite",""]];
+ const rang=s==="faite"?4:prevu?3:s==="acceptee"?2:1;
+ P.innerHTML=`<div><p class="small muted" style="margin:0 0 4px">${esc(d.entreprise)}</p><h1>Votre demande</h1></div>
+ ${neuf?`<div class="ok">Demande envoyée. Gardez ce lien : il vous permet de suivre votre demande. Vous le recevez aussi par e-mail si vous en avez indiqué un.</div>`:""}
+ <div class="card">
+  ${d.type?`<span class="chip info" style="align-self:flex-start">${esc(d.type)}</span>`:""}
+  ${d.adr||d.ville?`<p class="small muted" style="margin:0">${esc([d.adr,d.ville].filter(Boolean).join(", "))}</p>`:""}
+  ${s==="refusee"?`<p class="grand">Demande non retenue</p>${d.motif?`<p>${esc(d.motif)}</p>`:""}`
+   :s==="annulee"?`<p class="grand">Demande annulée</p>`
+   :`${prevu&&s!=="faite"?`<p class="grand">Passage le ${jfr(d.passage_date)}<br>entre ${hfr(d.passage_debut)} et ${hfr(d.passage_fin)}</p>`:""}
+   <ol class="etapes">${et.map((x,i)=>`<li class="${i<rang?"fait":i===rang?"ici":""}"><span><b>${x[0]}</b>${i<=rang&&x[1]?`<span class="small">${esc(x[1])}</span>`:""}</span></li>`).join("")}</ol>`}
+ </div>
+ ${s==="nouvelle"||s==="acceptee"?`<button class="btn ghost danger" id="annuler" style="align-self:center">Annuler ma demande</button>`:""}
+ ${contact(d)?`<p class="small muted" style="text-align:center">Une question ? ${contact(d)}</p>`:""}`;
+ const a=document.getElementById("annuler");
+ if(a)a.onclick=async()=>{if(a.dataset.ok!=="1"){a.dataset.ok="1";a.textContent="Touchez encore pour confirmer l'annulation";return}
+  a.disabled=true;const {error}=await sb.rpc("demande_annuler",{p_suivi:code});if(error){toast(error.message,4000);a.disabled=false;return}suiviPage(code)};
+}
+
+if(q.get("s"))suiviPage(q.get("s"));
+else if(q.get("f"))formulaire(q.get("f"));
+else fermer("Lien incomplet. Utilisez le lien donné par l'entreprise.");
+</script>
+</body>
+</html>

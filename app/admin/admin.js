@@ -3,23 +3,24 @@
 const S={view:"tournees",tmode:"jour",menu:null,q:"",ville:"",tf:"",sort:{k:"nom",d:1},sel:new Set(),panel:null,form:null,confirm:false,
  tq:"",tch:"",tst:"",tcam:"",tfo:false,td:null,tpq:"",imp:null,cq:"",pday:addDays(TODAY,1),pstart:monday(TODAY),cal:null,pmode:"veille",file:[],busy:false,lecture:""};
 I.cog=sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
-const NAV=[["tournees","Tournées",I.route],["fiches","Fiches",I.doc],["chauffeurs","Chauffeurs",I.users],["equipiers","Équipiers",sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>')],["vehicules","Véhicules",I.truck],["dech","Lieux",sv('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')],["types","Types",sv('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>')],["bilan","Bilan",sv('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>')],["compte","Compte",I.cog]];
+const NAV=[["tournees","Tournées",I.route],["fiches","Clients",I.doc],["demandes","Demandes",sv('<path d="M4 4h16v12H7l-3 3z"/><path d="M8 9h8M8 12h5"/>')],["chauffeurs","Chauffeurs",I.users],["equipiers","Équipiers",sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>')],["vehicules","Véhicules",I.truck],["dech","Lieux",sv('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')],["types","Types",sv('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>')],["bilan","Bilan",sv('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>')],["compte","Compte",I.cog]];
 const toursOf=id=>TOURS.filter(t=>t.ids.includes(id));
 const upcoming=t=>statut(t)[0]!=="Terminée";
 
 function render(){
  if(!COMPTE){$("#main").innerHTML=accueil();$("#layer").innerHTML="";$("#sideNav").innerHTML=$("#tabNav").innerHTML="";return}
  const cur=S.view==="tedit"?"tournees":S.view==="synthese"?"tournees":S.view==="fichesImp"?"bilan":S.view==="import"?"fiches":S.view;
- const nav=NAV.map(([k,l,ic])=>`<button data-nav="${k}" ${cur===k?'aria-current="page"':''}>${ic}${l}</button>`).join("");
+ const badge=k=>k==="demandes"&&typeof demNouvelles==="function"&&demNouvelles()?` <span class="chip info" style="margin-left:auto;padding:0 7px">${demNouvelles()}</span>`:"";
+ const nav=NAV.map(([k,l,ic])=>`<button data-nav="${k}" ${cur===k?'aria-current="page"':''}>${ic}${l}${badge(k)}</button>`).join("");
  // Téléphone : 5 onglets principaux + « Plus » pour le reste.
- const PRINC=["tournees","fiches","chauffeurs","vehicules","dech"],autres=NAV.filter(n=>!PRINC.includes(n[0])),surAutre=autres.some(n=>n[0]===cur);
- const mob=NAV.filter(n=>PRINC.includes(n[0])).map(([k,l,ic])=>`<button data-nav="${k}" ${cur===k?'aria-current="page"':''}>${ic}${l}</button>`).join("")
+ const PRINC=["tournees","demandes","fiches","chauffeurs","dech"],autres=NAV.filter(n=>!PRINC.includes(n[0])),surAutre=autres.some(n=>n[0]===cur);
+ const mob=NAV.filter(n=>PRINC.includes(n[0])).map(([k,l,ic])=>`<button data-nav="${k}" ${cur===k?'aria-current="page"':''}>${ic}${l}${badge(k)}</button>`).join("")
   +`<div class="mwrap plus"><button data-act="menu" data-m="plus" aria-haspopup="menu" aria-expanded="${S.menu==="plus"}" ${surAutre?'aria-current="page"':''}>${sv('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')}Plus</button>
   ${S.menu==="plus"?`<div class="menu haut" role="menu">${autres.map(([k,l,ic])=>`<button role="menuitem" data-nav="${k}">${ic}<span>${l}</span></button>`).join("")}</div>`:""}</div>`;
  $("#sideNav").innerHTML=nav;$("#tabNav").innerHTML=mob;
  $("#entNom").textContent=$("#entNom2").textContent=COMPTE.entreprise.nom;
  if(S.view==="planning")S.view="tournees";
- $("#main").innerHTML=bandeau()+({fiches,tournees,tedit,chauffeurs,dech:dechView,import:importer,compte,types:typesVue,equipiers,vehicules,bilan,synthese:syntheseAdmin,fichesImp})[S.view]();
+ $("#main").innerHTML=bandeau()+({fiches,tournees,tedit,chauffeurs,dech:dechView,import:importer,compte,types:typesVue,equipiers,vehicules,bilan,synthese:syntheseAdmin,fichesImp,demandes:demandesVue})[S.view]();
  $("#layer").innerHTML=S.panel?panel():"";
  const clair=S.panel==="dech"&&S.view==="dech";document.body.dataset.panel=S.panel?(clair?"clair":"1"):"";
  monterCartes();monterCarteOsm();monterCarteDepot();
@@ -36,8 +37,8 @@ function ficheRows(){
 function fiches(){
  const rows=ficheRows(),villes=[...new Set(F.map(f=>f.ville))].sort();
  const allSel=rows.length&&rows.every(f=>S.sel.has(f.id)),nf=[S.ville,S.tf,S.fty].filter(Boolean).length;
- return `<div class="head"><div><h2>Fiches clients</h2><p class="lead small">${F.length} fiches. Seul le bureau peut les voir et les modifier.</p></div>
- <div class="row"><label class="btn pri" for="phIn" title="Fiche papier, courrier, bon : lu sur votre appareil">${I.cam}Photo ou PDF</label><label class="btn" for="xlIn" title="Une ligne par client (.xlsx, .xls, .ods, .csv)">${I.xls}Excel</label><button class="btn" data-act="newFiche">${I.plus}Nouvelle fiche</button>
+ return `<div class="head"><div><h2>Clients</h2><p class="lead small">${F.length} client${F.length>1?"s":""}. Seul le bureau peut les voir et les modifier.</p></div>
+ <div class="row"><label class="btn pri" for="phIn" title="Fiche papier, courrier, bon : lu sur votre appareil">${I.cam}Photo ou PDF</label><label class="btn" for="xlIn" title="Une ligne par client (.xlsx, .xls, .ods, .csv)">${I.xls}Excel</label><button class="btn" data-act="newFiche">${I.plus}Nouveau client</button>
  <input type="file" id="phIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="xlIn" accept=".xlsx,.xls,.ods,.csv" hidden></div></div>
  ${chargeCarte()}${S.lecture?`<div class="card"><span class="vis">${I.clock}${esc(S.lecture)}</span></div>`:""}
  <div class="tool"><div class="search">${I.search}<input type="search" id="q" placeholder="Nom, téléphone, e-mail, adresse, infos…" value="${esc(S.q)}" autocomplete="off"></div>
@@ -52,7 +53,7 @@ function fiches(){
  <tbody>${rows.map(f=>{const ts=toursOf(f.id).filter(upcoming);return `<tr data-row="${f.id}" class="${S.sel.has(f.id)?"sel":""}"><td class="ck"><input type="checkbox" data-ck="${f.id}" ${S.sel.has(f.id)?"checked":""} aria-label="Sélectionner"></td>
   <td class="lead1 nw">${typeChip(f.type_id,true)} <b>${esc(f.nom.toUpperCase())}</b><span class="mo"> ${esc(f.prenom)}</span></td><td class="hm">${esc(f.prenom)}</td><td class="mono nw">${esc(f.tel)}</td><td class="hm">${esc(f.email)||'<span class="muted">—</span>'}</td><td>${esc(f.adr)}</td><td>${esc(f.cp)} ${esc(f.ville)}</td>
   <td><span class="chips">${ts.length?ts.map(t=>`<span class="chip">${esc(tName(t))}</span>`).join(""):'<span class="chip">Aucune</span>'}</span></td><td class="hm mono small nw">${new Date(f.cree).toLocaleDateString("fr-FR")}</td></tr>`}).join("")}</tbody></table></div>
- <span class="foot-count">${rows.length} fiche${rows.length>1?"s":""} affichée${rows.length>1?"s":""}${rows.length<F.length?` sur ${F.length}`:""}</span>`:`<div class="empty">Aucune fiche ne correspond à la recherche.</div>`}`}
+ <span class="foot-count">${rows.length} fiche${rows.length>1?"s":""} affichée${rows.length>1?"s":""}${rows.length<F.length?` sur ${F.length}`:""}</span>`:`<div class="empty">Aucun client ne correspond à la recherche.</div>`}`}
 
 /* ---------- panneau fiche ---------- */
 function panel(){
@@ -63,11 +64,13 @@ function panel(){
  if(S.panel==="type")return typePanel();
  if(S.panel==="preuve")return preuvePanel();
  if(S.panel==="saisie")return saisiePanel();
+ if(S.panel==="demande")return demandePanel();
+ if(S.panel==="mail")return mailPanel();
  const f=S.form,isNew=!G(f.id),hi=k=>S.form._photo&&f[k]?' class="read"':"";
  const fld=(k,l,t="text",ph="")=>`<label class="f">${l}<input type="${t}" id="p-${k}" value="${esc(f[k])}" placeholder="${ph}" autocomplete="off"${hi(k)}></label>`;
  const hist=isNew?[]:toursOf(f.id).sort((a,b)=>(b.date||"9").localeCompare(a.date||"9"));
  return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Fiche">
- <div class="ph"><div class="grow"><h2>${isNew?"Nouvelle fiche":esc(fullName(f))}</h2>${isNew?"":`<span class="small muted">Créée le ${new Date(f.cree).toLocaleDateString("fr-FR")}</span>`}</div><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
+ <div class="ph"><div class="grow"><h2>${isNew?"Nouveau client":esc(fullName(f))}</h2>${isNew?"":`<span class="small muted">Créée le ${new Date(f.cree).toLocaleDateString("fr-FR")}</span>`}</div><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
  <div class="pb">
   ${f._photo?`<p class="note">Lu sur « ${esc(f._src||"le fichier")} »${S.file.length?` · encore ${S.file.length} fiche${S.file.length>1?"s":""} à vérifier après celle-ci`:""}. Vérifiez les champs surlignés.</p>${f._texte?`<details class="small"><summary>Texte lu sur le document</summary><pre style="white-space:pre-wrap;font:.75rem var(--f-mono);max-height:180px;overflow:auto">${esc(f._texte)}</pre></details>`:""}`:""}
   ${(()=>{const k=cleTel(f.tel),o=k.length>=9&&F.find(x=>x.id!==f.id&&cleTel(x.tel)===k);return o?`<p class="note">Une fiche existe déjà avec ce téléphone : <b>${esc(fullName(o))}</b>, ${esc(o.adr)} ${esc(o.ville)}. <button class="btn ghost sm" style="text-decoration:underline;color:var(--sp);min-height:0;padding:0" data-act="useExisting" data-id="${o.id}">Mettre à jour cette fiche</button></p>`:""})()}
@@ -226,7 +229,7 @@ const parTel=()=>{const m=new Map();F.forEach(f=>{const k=cleTel(f.tel);if(k.len
 function importer(){
  if(S.imp&&S.imp.tab){const {tab,corresp}=S.imp,rows=lignesVersFiches(tab,corresp),idx=parTel();
   const dup=o=>idx.get(cleTel(o.tel));const nNew=rows.filter(o=>!dup(o)).length,nUp=rows.length-nNew;
-  return `<button class="btn ghost sm" style="align-self:flex-start;padding-left:2px" data-act="impBack">← Fiches</button>
+  return `<button class="btn ghost sm" style="align-self:flex-start;padding-left:2px" data-act="impBack">← Clients</button>
   <div class="head"><div><h2>Import Excel</h2><p class="lead small">${esc(tab.nom)} · ${tab.corps.length} ligne${tab.corps.length>1?"s":""}. Vérifiez à quoi correspond chaque colonne.</p></div></div>
   <div class="tblw"><table class="dt mapping" style="display:table"><thead style="display:table-header-group"><tr style="display:table-row">${tab.tete.map((h,i)=>`<th style="display:table-cell">${esc(h)||"Colonne "+(i+1)}<br><select class="map-sel" data-col="${i}" aria-label="Champ pour ${esc(h)}">${FIELDS.map(([k,l])=>`<option value="${k}" ${corresp[i]===k?"selected":""}>${l}</option>`).join("")}</select></th>`).join("")}<th style="display:table-cell">Résultat</th></tr></thead>
   <tbody>${tab.corps.slice(0,50).map(r=>{const o=lignesVersFiches({corps:[r]},corresp)[0];return `<tr style="display:table-row;cursor:default">${tab.tete.map((_,i)=>`<td style="display:table-cell">${esc(r[i])||'<span class="muted">—</span>'}</td>`).join("")}<td style="display:table-cell">${!o?'<span class="chip">Ignorée</span>':dup(o)?`<span class="chip info">Mise à jour de ${esc(fullName(dup(o)))}</span>`:'<span class="chip ok">Nouvelle fiche</span>'}</td></tr>`}).join("")}</tbody></table></div>
@@ -237,7 +240,7 @@ function importer(){
  <div class="imp">
   <label for="phIn">${I.cam}<b>Photo ou PDF</b><span class="small muted">Une fiche papier, un courrier, un bon. Lu sur votre appareil. Les champs lus sont à vérifier avant d'enregistrer.</span><span class="btn sm">Choisir des fichiers</span><input type="file" id="phIn" accept="image/*,application/pdf" multiple hidden></label>
   <label for="xlIn">${I.xls}<b>Tableau Excel</b><span class="small muted">Une ligne par client (.xlsx, .xls, .ods, .csv). Les colonnes sont reconnues automatiquement et modifiables.</span><span class="btn sm">Choisir un fichier</span><input type="file" id="xlIn" accept=".xlsx,.xls,.ods,.csv" hidden></label>
-  <div class="box" data-act="newFiche">${I.pen}<b>Saisie manuelle</b><span class="small muted">Quand un particulier appelle : nom, prénom, téléphone, e-mail, adresse, infos.</span><span class="btn sm">Nouvelle fiche</span></div>
+  <div class="box" data-act="newFiche">${I.pen}<b>Saisie manuelle</b><span class="small muted">Quand un particulier appelle : nom, prénom, téléphone, e-mail, adresse, infos.</span><span class="btn sm">Nouveau client</span></div>
  </div>
  ${S.lecture?`<div class="card"><span class="vis">${I.clock}${esc(S.lecture)}</span></div>`:""}`}
 
@@ -280,16 +283,6 @@ async function placerEnFond(ids){const fs=ids.map(G).filter(f=>f&&!aPos(f));let 
  S.lecture="";if(!S.panel)render();const ko=fs.filter(f=>!aPos(f)).length;if(fs.length)toast(ko?`${fs.length-ko} adresse${fs.length-ko>1?"s":""} placée${fs.length-ko>1?"s":""}, ${ko} introuvable${ko>1?"s":""}`:"Adresses placées sur la carte")}
 
 /* ---------- lecture des photos et PDF ---------- */
-/** Lit un fichier (photo ou PDF) et renvoie les fiches trouvées. maj(etape, avancement 0..1) suit la progression. */
-async function lireDocument(f,nom,maj){let pages=[];
- if(/pdf$/i.test(f.type)||/\.pdf$/i.test(nom)){maj("Lecture du PDF",.1);pages=(await textePdf(await f.arrayBuffer(),m=>{const x=/page (\d+)\/(\d+)/.exec(m);maj("Lecture du PDF, "+m,x?.1+.6*(+x[1]-1)/+x[2]:null)})).pages}
- else if(/heic|heif/i.test(f.type)||/\.hei[cf]$/i.test(nom))throw new Error("format HEIC : réglez l'appareil photo en « Le plus compatible » (JPEG)");
- else{let best=null;const rot=[0,90,270,180];
-  for(const [j,r] of rot.entries()){const base=j/rot.length*.7;maj(r?"Lecture de la photo (tournée de "+r+"°)":"Lecture de la photo",base);
-   const {texte,conf}=await ocrDetail(await imagePourOcr(f,r),m=>maj(/pr[ée]paration/i.test(m)?"Préparation de la lecture (première fois)":null),x=>maj(null,base+x*.7/rot.length));
-   const fi=ficheDepuisTexte(texte),note=conf+15*[fi.tel,fi.adr,fi.cp,fi.nom].filter(Boolean).length;if(!best||note>best.note)best={texte,note};if(fi.adr&&fi.tel&&conf>=65)break}
-  pages=[best.texte]}
- return pages.filter(t=>t&&t.trim().length>10).map(t=>({...blank(),...ficheDepuisTexte(t),_texte:t}))}
 /** Enregistre les fiches lues : réutilise une fiche connue (même téléphone), sinon l'enregistre même incomplète
  * (« À compléter », à corriger ensuite dans la liste). Renvoie les fiches à mettre dans la tournée. */
 async function enregistrerLus(lus,idx,bilan,maj,type){const prises=[],neuves=[],completees=[];
@@ -410,6 +403,7 @@ document.addEventListener("click",async e=>{
     if(n.envoyee)n.prog="";if(!n.date){n.envoyee=false;n.prog=""}
     n.st={...n.st};Object.keys(n.st).forEach(k=>{if(!seq(n).includes(k))delete n.st[k]});n.i=Math.max(0,Math.min(n.i||0,seq(n).length-1));
     await sauver("tournees",n);if(neu)TOURS.push(n);else Object.assign(t,n);S.view=S.back||"tournees";S.td=null;
+    if(n.envoyee)prevenirPassages(n);
     Suivi.evenement(n.envoyee?"tournee_envoyee":"tournee_enregistree",{arrets:ids.length,nouvelle:neu,dechetterie:!!n.dech,routier:(trace||[]).some(l=>l.route)});
     toast(n.envoyee?`Tournée envoyée à ${CHn(n.ch)}`:"Tournée enregistrée")});scrollTo({top:0});break}
   case "delTour":{const id=S.td.id;if(!deuxFois("tour",S.td.estModele?"Touchez encore « Supprimer » pour effacer la tournée type (les tournées déjà lancées restent).":"Touchez encore « Supprimer » pour effacer la tournée."))return;

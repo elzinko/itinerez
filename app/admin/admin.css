@@ -227,3 +227,9 @@ details.warnc summary{cursor:pointer;list-style:none;display:flex;align-items:ce
 .tabs .mwrap.plus>button svg{width:22px;height:22px}.tabs .mwrap.plus>button[aria-current]{color:var(--sp)}
 .menu.haut{top:auto;bottom:calc(100% + 8px);right:0}.menu.haut button{grid-template-columns:20px 1fr}
 .tabs.nav .menu button{flex-direction:row;min-height:44px;font-size:.92rem;justify-content:flex-start}
+/* Demandes : filtres en onglets discrets */
+.dfiltres{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line)}
+.dfiltres button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 10px;font:500 .9rem var(--f-body);color:var(--muted);cursor:pointer;margin-bottom:-1px}
+.dfiltres button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.dfiltres .n{font:500 .75rem var(--f-mono,monospace);background:var(--surface2);border-radius:9px;padding:1px 6px;margin-left:2px}
+@media (min-width:1100px){.tgrid.dgrid{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)}}
