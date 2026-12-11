@@ -275,7 +275,7 @@ function monterCartes(){
  document.querySelectorAll(".lmap[data-mk]").forEach(el=>{
   if(el._carte)return;const key=el.dataset.mk,m=MS[key];if(!m)return;const {ids,o}=m;
   const host=el.closest(".map");if(host)host.classList.toggle("mfs",MFS===key);
-  const map=L.map(el,{zoomControl:true,attributionControl:true,tap:true});el._carte=map;CARTES.push({el,map});
+  const map=L.map(el,{zoomControl:!o.depuis,attributionControl:true,tap:true});el._carte=map;CARTES.push({el,map});
   map.attributionControl.setPrefix("");
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
   const pts=ids.map(G),hasCur=o.cur!=null,b=[];const legs=[];
@@ -320,7 +320,7 @@ let toastT;function toast(m,ms=2600){let e=$("#toast");if(!e){e=document.createE
 if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 /* Version visible dans l'en-tête (connexion comprise) : pour vérifier qu'un téléphone a bien la dernière mise en ligne.
    À changer à chaque mise en ligne. */
-const VERSION_APPLI="11/12 20h40";
+const VERSION_APPLI="11/12 21h00";
 (()=>{const poser=()=>document.querySelectorAll(".brand").forEach(b=>{if(b.querySelector(".version"))return;
  const s=document.createElement("small");s.className="version";s.textContent="version "+VERSION_APPLI;s.style.cssText="opacity:.6;font-size:10px";b.appendChild(s)});
  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",poser):poser()})();

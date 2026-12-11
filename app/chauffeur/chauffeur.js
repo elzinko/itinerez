@@ -87,18 +87,12 @@ function tourView(){
  ${blocRetour(t)}
  <p class="note">Touchez un client pour le repérer sur la carte. « Un par un » ouvre sa fiche. ✓ et ✗ se corrigent à tout moment.</p>`;
  if(t.pointe&&!t.parti)return `${head}<div class="empty">La première fiche s'affichera quand vous toucherez « Je pars ».<br><span class="small">${seq(t).length} arrêt${seq(t).length>1?"s":""} prévu${seq(t).length>1?"s":""}. « Parcours » montre la liste et la carte.</span></div>`;
- /* Un arrêt = quelques volets qui tiennent chacun sur un écran (client, matériel, sur place, photos),
-    parcourus avec « Suivant » / « Précédent » comme les arrêts. */
- const vs=voletsArret(t,f,st),kv=S.volet&&S.volet.id===f.id?Math.min(S.volet.k,vs.length-1):0,v=vs[kv];
+ /* Un arrêt = une seule page : l'essentiel à lire, la carte du trajet, et une rangée de boutons à icône
+    (matériel, règlement, à remplir, photo…) qui ouvrent chacun une fenêtre de saisie. */
  const court=t.pointe&&t.parti&&!t.rentre;
  return `${head}${court?"":`<div class="between"><span class="mono small muted">ÉTAPE ${i+1} / ${seq(t).length}</span><span class="mono small muted">${done} traitée${done>1?"s":""} sur ${seq(t).length}</span></div>`}
  ${progBar(t,i)}
- <div class="stepcard ${stCl(st)}${court?" plein":""}">
-  <div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
-  ${vs.length>1?`<div class="volets" role="tablist">${vs.map((x,k)=>`<button role="tab" aria-selected="${k===kv}" data-act="volet" data-k="${k}" class="${x.fait?"fait":""}">${esc(x.titre)}${x.fait?" ✓":""}</button>`).join("")}</div>`:""}
-  <div class="volet-corps">${v.html}</div>
-  ${vs.length>1||v.save?`<div class="row volet-nav">${kv>0?`<button class="btn sm" data-act="volet" data-k="${kv-1}" aria-label="${esc(vs[kv-1].titre)}">${I.prev}${v.save?"":esc(vs[kv-1].titre)}</button>`:"<span></span>"}${v.save||""}${kv<vs.length-1?`<button class="btn sm${v.save?"":" pri"}" data-act="volet" data-k="${kv+1}">${esc(vs[kv+1].titre)}${I.next}</button>`:"<span></span>"}</div>`:""}
- </div>${i===seq(t).length-1||done===seq(t).length?blocRetour(t):""}`}
+ ${pageArret(t,f,st,court)}${i===seq(t).length-1||done===seq(t).length?blocRetour(t):""}`}
 /** Enregistre les champs affichés de l'arrêt (seulement ceux à l'écran : les autres volets gardent leurs valeurs). */
 function enregistrerSaisie(t,f,discret){const d={},present=c=>document.getElementById("cx-"+c.id)||(c.type==="multiple"&&document.getElementById(`cx-${c.id}-0`));
  champsDe(f.type_id||t.type).filter(champAFaire).filter(present).forEach(c=>{const v=lireChamp(c,"cx-");if(v!==undefined)d[c.id]=vide(v)?null:v});
@@ -332,6 +326,8 @@ document.addEventListener("click",async e=>{
   case "paie":{const f=G(seq(t)[t.i]);if(!f)return;if(document.querySelector(".champs-saisie"))enregistrerSaisie(t,f,true);
    if(el.dataset.v)S.paie={...(S.paie||{}),[f.id]:el.dataset.v};render();
    if(el.dataset.photo){const i=document.getElementById("photoCheque");i.dataset.id=f.id;i.click()}break}
+  case "fen":{const f=G(seq(t)[t.i]);S.fen=el.dataset.m?{id:f&&f.id,m:el.dataset.m}:null;S.chequeLu=null;render();break}
+  case "saveFen":{const f=G(el.dataset.id);if(!f)return;S.fen=null;enregistrerSaisie(t,f,false);break}
   case "saveDonnees":{const f=G(el.dataset.id);if(!f)return;enregistrerSaisie(t,f,false);break}
   case "pointer":{const q=el.dataset.q,efface=el.dataset.v==="0",champ=$("#cpt-"+q);let k=null;
    if(champ&&champ.value.trim()!==""){k=Math.round(+champ.value.replace(/\s/g,"").replace(",","."));if(!Number.isFinite(k)||k<0||k>9999999){toast("Compteur illisible.");champ.focus();return}}
@@ -472,3 +468,52 @@ document.addEventListener("change",async e=>{if(e.target.id!=="photoCheque"||!e.
   S.chequeLu={f:fid,etat:r.montant!=null||r.numero?"Lu sur la photo : vérifiez le montant et le numéro.":"Photo gardée. Montant et numéro pas lus : tapez-les."}}
  catch(x){console.warn(x);S.chequeLu={f:fid,etat:"Photo gardée. Lecture impossible : tapez le montant et le numéro."}}
  render()});
+
+/* ---------- page d'un arrêt ---------- */
+const I_EUR=sv('<path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10h9M4 14h9"/>'),I_BOX=sv('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'),
+ I_LISTE=sv('<path d="M9 4h6v3H9z"/><path d="M8 5H6v15h12V5h-2"/><path d="M9 12h6M9 16h4"/>'),I_SAUT=sv('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>');
+function partsArret(t,f){const cs=f.isDech?[]:champsDe(f.type_id||t.type),sx=(t.saisies||{})[f.id]||{},d={...(f.donnees||{}),...sx},prevu=f.donnees||{};
+ const aFaire=cs.filter(champAFaire),mat=aFaire.filter(c=>c.type==="materiel"),autres=aFaire.filter(c=>c.type!=="materiel"),P=paiementDe(autres);
+ /* Règlement : le mode, le montant (ou les montants), le numéro du chèque et l'attestation signée. */
+ const regl=P?autres.filter(c=>P.liste.includes(c)||c===P.montant||(c.type==="nombre"&&/€|eur/i.test(c.unite||""))||(c.type==="case"&&/attest|sign|re[çc]u/i.test(c.libelle))):[];
+ const reste=autres.filter(c=>!regl.includes(c));
+ return {cs,sx,d,prevu,mat,regl,reste,P,vus:cs.filter(c=>c.qui==="voit"&&!vide(prevu[c.id])&&c.type!=="materiel")}}
+function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,reste,P}=A,p=passages(seq(t),t)[f.id],y=!f.isDech&&(TY(f.type_id)||TY(t.type));
+ const fait=c=>c.type==="materiel"?estRealise(sx[c.id]):!vide(d[c.id]),preuve=!!(t.preuves||{})[f.id];
+ const prevuMat=mat.flatMap(c=>lignesMat(prevu[c.id]).filter(x=>x.a));
+ const j=seq(t).indexOf(f.id),pr=j>0?G(seq(t)[j-1]):null,de=pr&&aPos(pr)?pr:DEPOT;
+ const outil=(act,ic,lib,ok,extra="")=>`<button type="button" class="outil${ok?" ok":""}" data-act="${act}" ${extra}>${ic}<span>${lib}</span></button>`;
+ const outils=[
+  f.tel?`<a class="outil" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}<span>Appeler</span></a>`:"",
+  `<a class="outil" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}<span>Itinéraire</span></a>`,
+  st!=="saute"&&mat.length?outil("fen",I_BOX,"Matériel",mat.every(fait),'data-m="mat"'):"",
+  st!=="saute"&&regl.length?outil("fen",I_EUR,"Règlement",!!(P&&!vide(d[P.mode.id])),'data-m="regl"'):"",
+  st!=="saute"&&reste.length?outil("fen",I_LISTE,"À remplir",reste.every(fait),'data-m="reste"'):"",
+  st!=="saute"&&S.base12&&!f.isDech?`<label class="outil${preuve?" ok":""}" for="photoPreuve">${I.cam}<span>Photo</span></label><input type="file" id="photoPreuve" accept="image/*" capture="environment" hidden data-id="${esc(f.id)}">`:"",
+  t.pointe&&!st?outil("sautOui",I_SAUT,"Pas allé",false,`data-id="${esc(f.id)}"`):""].filter(Boolean);
+ return `<div class="stepcard ${stCl(st)}${court?" plein":""}">
+  <div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
+  <div class="volet-corps">
+  ${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}
+  ${st==="saute"?`<p class="small muted" style="margin:0">Vous n'y êtes pas allé${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}. Touchez « Fait » ou « Pas fait » si vous y passez finalement.</p>`:""}
+  ${p||(y&&!court)?`<span class="row small" style="gap:8px">${y&&!court?typeChip(y.id):""}${p?`<span class="muted">Arrivée vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:""}</span>`:""}
+  <p style="color:var(--ink);margin:0;font-weight:600">${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
+  ${f.infos?`<div class="infos"><b>${f.isDech?"Horaires et consignes":"Infos"}</b>${esc(f.infos)}</div>`:""}
+  ${prevuMat.length?`<div class="prevu">${["l","r"].map(k=>{const l=prevuMat.filter(x=>x.sens===k);return l.length?`<span><b>${k==="l"?"À livrer":"À reprendre"}</b> ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${esc(x.a)}`).join(", ")}</span>`:""}).join("")}</div>`:""}
+  ${A.vus.length?`<dl class="champs-ch">${A.vus.map(c=>`<div><dt>${esc(c.libelle)}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
+  ${aPos(f)&&aPos(de)&&(t.parti||!t.pointe)?`<div class="map troncon">${mapSVG([f.id],{h:"t",cur:0,no:j+1,st:t.st,depuis:de,depuisNo:j})}</div>`:""}
+  </div>
+  <div class="outils n${outils.length}">${outils.join("")}</div>
+ </div>${fenetreArret(t,f,A)}`}
+function fenetreArret(t,f,A){
+ if(S.saut===f.id)return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${I_SAUT} Je n'y vais pas</h3>
+  <label class="f">Pourquoi ? (facultatif)<input type="text" id="motif" maxlength="300" placeholder="ex. route barrée, client absent prévenu"></label>
+  <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="sautNon">Annuler</button><button class="btn pri" data-act="sauter" data-id="${esc(f.id)}">Confirmer</button></div></div></div>`;
+ const m=S.fen&&S.fen.id===f.id?S.fen.m:"";if(!m)return"";const {sx,d,prevu,P}=A;
+ const tit={mat:[I_BOX,"Matériel"],regl:[I_EUR,"Règlement"],reste:[I_LISTE,"À remplir"]}[m];if(!tit)return"";
+ const corps=m==="mat"?A.mat.map(c=>saisieMatCh(c,prevu[c.id],sx[c.id])).join("")
+  :m==="regl"?blocPaiement(t,f,P,d)+A.regl.filter(c=>!P.liste.includes(c)&&!(c===P.montant&&!P.multi)).map(c=>saisieChamp(c,d[c.id],"cx-")).join("")
+  :A.reste.map(c=>saisieChamp(c,d[c.id],"cx-")).join("");
+ return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in fen"><h3>${tit[0]} ${tit[1]}</h3>
+  <div class="champs-saisie">${corps}</div>
+  <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="fen" data-m="">Fermer</button><button class="btn pri" data-act="saveFen" data-id="${esc(f.id)}">${I.check}Enregistrer</button></div></div></div>`}
