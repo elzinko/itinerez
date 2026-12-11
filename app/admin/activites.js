@@ -280,7 +280,7 @@ const champsRemplis=(t,id)=>{const g=G(id);return g&&!g.isDech?champsDe(g.type_i
 /** Résumé des valeurs saisies sur place lors d'un passage. */
 function resumePassage(t,id){const cs=champsRemplis(t,id),d=(t.saisies||{})[id]||{},v=cs.filter(c=>!vide(d[c.id])&&!(c.type==="materiel"&&!estRealise(d[c.id]))),g=G(id);
  const ec=cs.filter(c=>c.type==="materiel").flatMap(c=>ecartsMat((g.donnees||{})[c.id],d[c.id]));
- return v.length||ec.length?`<br><span class="small">${v.map(c=>`${esc(c.libelle)} : <b>${esc(valeurLisible(c,d[c.id]))}</b>`).join(" · ")}${ec.length?` <span class="chip warn">Écart : ${esc(ec.map(ecartLisible).join(" ; "))}</span>`:""}</span>`:""}
+ return v.length||ec.length||d._note?`<br><span class="small">${v.map(c=>`${esc(c.libelle)} : <b>${esc(valeurLisible(c,d[c.id]))}</b>`).join(" · ")}${ec.length?` <span class="chip warn">Écart : ${esc(ec.map(ecartLisible).join(" ; "))}</span>`:""}${d._note?`${v.length?" · ":""}Note du chauffeur : <b>${esc(d._note)}</b>`:""}</span>`:""}
 const boutonSaisie=(t,id)=>champsRemplis(t,id).length&&partie(t)?`<button class="btn ghost sm" data-act="voirSaisie" data-t="${t.id}" data-a="${esc(id)}" title="Valeurs saisies sur place (volumes, paiement…)" aria-label="Saisies du passage">${I.doc}</button>`:"";
 function saisiePanel(){const t=T(S.form.t),id=S.form.a,g=G(id),cs=champsRemplis(t,id),d=(t.saisies||{})[id]||{};
  return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Saisies du passage">

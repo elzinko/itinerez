@@ -146,3 +146,9 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 
 .pastille{display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 .4em;margin-left:.45em;border-radius:999px;background:var(--sp);color:var(--sp-ink);font-size:.8em;font-weight:700;vertical-align:middle;line-height:1}
 .stepcard.plein .two{flex:none}
+.coches{display:flex;flex-direction:column;gap:6px;margin-top:auto}
+.coche{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:var(--surface);font-size:1rem}
+.coche input{width:24px;height:24px;flex:none;accent-color:var(--ok,#2a7)}
+.coche.ok{border-color:var(--ok,#2a7)}.coche.ok span:last-child{text-decoration:line-through;color:var(--muted)}
+.coche .sens{font-size:.72rem;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:6px;background:var(--bg)}
+.coche .sens.r{color:var(--bad,#b33)}

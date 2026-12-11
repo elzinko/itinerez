@@ -252,6 +252,10 @@ set role anon;
 select chauffeur_donnees(:'jeton', :'t1', :'fa', '{"fait":null}') = '{}'::jsonb
    and chauffeur_tournees(:'jeton')->'tournees'->0->'saisies' ? :'fa' as ok_saisie_vue \gset
 \if :ok_saisie_vue \else \echo 'ÉCHEC effacement ou lecture des saisies du passage' \quit \endif
+select chauffeur_donnees(:'jeton', :'t1', :'fa', '{"_note":"bac derrière le portail","_pirate":"x"}') = '{"_note":"bac derrière le portail"}'::jsonb
+   and chauffeur_donnees(:'jeton', :'t1', :'fa', '{"_note":{"a":1}}') = '{"_note":"bac derrière le portail"}'::jsonb
+   and chauffeur_donnees(:'jeton', :'t1', :'fa', '{"_note":null}') = '{}'::jsonb as ok_note \gset
+\if :ok_note \else \echo 'ÉCHEC note libre du passage' \quit \endif
 reset role;
 set role authenticated;
 -- photo de preuve + photo du document du même arrêt

@@ -332,7 +332,8 @@ document.addEventListener("click",async e=>{
    if(el.dataset.v)S.paie={...(S.paie||{}),[f.id]:el.dataset.v};render();
    if(el.dataset.photo){const i=document.getElementById("photoCheque");i.dataset.id=f.id;i.click()}break}
   case "fen":{const f=G(seq(t)[t.i]);S.fen=el.dataset.m?{id:f&&f.id,m:el.dataset.m}:null;S.chequeLu=null;render();break}
-  case "saveFen":{const f=G(el.dataset.id);if(!f)return;S.fen=null;enregistrerSaisie(t,f,false);break}
+  case "saveFen":{const f=G(el.dataset.id);if(!f)return;const n=document.getElementById("cx-_note");S.fen=null;
+   if(n){sauverDonnees(t,f,{_note:n.value.trim()||null});toast("Note enregistrée");render();break}enregistrerSaisie(t,f,false);break}
   case "saveDonnees":{const f=G(el.dataset.id);if(!f)return;enregistrerSaisie(t,f,false);break}
   case "pointer":{const q=el.dataset.q,efface=el.dataset.v==="0",champ=$("#cpt-"+q);let k=null;
    if(champ&&champ.value.trim()!==""){k=Math.round(+champ.value.replace(/\s/g,"").replace(",","."));if(!Number.isFinite(k)||k<0||k>9999999){toast("Compteur illisible.");champ.focus();return}}
@@ -527,15 +528,17 @@ function ficheClient(t,f,st,A){if(S.ouvert!==f.id)return"";const {sx,d,prevu,mat
   mat.length?outil("fen",I_BOX,"Matériel",mat.every(fait),'data-m="mat"'):"",
   regl.length?outil("fen",I_EUR,"Règlement",!!(P&&!vide(d[P.mode.id])),'data-m="regl"'):"",
   reste.length?outil("fen",I_LISTE,"À remplir",reste.every(fait),'data-m="reste"'):"",
+  !f.isDech?outil("fen",I.pen,"Note",!!sx._note,'data-m="note"'):"",
   S.base12&&!f.isDech?`<label class="outil${preuve?" ok":""}" for="photoPreuve">${I.cam}<span>Photo</span></label><input type="file" id="photoPreuve" accept="image/*" capture="environment" hidden data-id="${esc(f.id)}">`:""].filter(Boolean);
  return `<div class="plein-ecran" role="dialog" aria-modal="true">
   <div class="pe-tete"><button class="btn ghost sm" data-act="fermerFiche" aria-label="Fermer">${I.x}</button><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:"<span></span>"}</div>
   <div class="pe-corps">
    <p style="margin:0;font-weight:600">${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
-   ${(()=>{const prevuMat=mat.flatMap(c=>lignesMat(prevu[c.id]).filter(x=>x.a));return prevuMat.length?`<div class="prevu">${["l","r"].map(k=>{const l=prevuMat.filter(x=>x.sens===k);return l.length?`<span><b>${k==="l"?"Livrer":"Reprendre"}</b> ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${esc(x.a)}`).join(", ")}</span>`:""}).join("")}</div>`:""})()}
    ${f.infos?`<div class="infos"><b>${f.isDech?"Horaires et consignes":"Infos"}</b>${esc(f.infos)}</div>`:""}
    ${A.vus.length?`<dl class="champs-ch">${A.vus.map(c=>`<div><dt>${esc(c.libelle)}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
    <div class="outils n${outils.length}">${outils.join("")}</div>
+   ${sx._note?`<p class="small" style="margin:0"><b>Note :</b> ${esc(sx._note)}</p>`:""}
+   ${listeCoches(f,A)}
   </div>
   <div class="pe-pied"><button class="btn n${st==="ko"?"":" off"}" data-act="motif" data-q="ko" data-id="${esc(f.id)}">${I.x}Pas fait</button><button class="btn y" data-act="finir" data-id="${esc(f.id)}">${I.check}Fait</button></div>
  </div>`}
@@ -549,14 +552,27 @@ function fenetreArret(t,f,A){
    <input type="file" id="photoMotif" accept="image/*" capture="environment" hidden data-id="${esc(k)}">${le?`<p class="small muted" style="margin:0">✓ Photo prise</p>`:""}</div>`:""}
   <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="motifNon">Annuler</button><button class="btn pri" data-act="motifOk">Confirmer</button></div></div></div>`}
  const m=S.fen&&S.fen.id===f.id?S.fen.m:"";if(!m)return"";const {sx,d,prevu,P}=A;
- const tit={mat:[I_BOX,"Matériel"],regl:[I_EUR,"Règlement"],reste:[I_LISTE,"À remplir"]}[m];if(!tit)return"";
- const corps=m==="mat"?A.mat.map(c=>saisieMatCh(c,prevu[c.id],sx[c.id])).join("")
+ const tit={mat:[I_BOX,"Matériel"],regl:[I_EUR,"Règlement"],reste:[I_LISTE,"À remplir"],note:[I.pen,"Note"]}[m];if(!tit)return"";
+ const corps=m==="note"?`<label class="f">Votre note sur ce passage<textarea id="cx-_note" maxlength="500" rows="5" placeholder="ex. bac posé derrière le portail, voisin prévenu">${esc(sx._note||"")}</textarea></label>`
+  :m==="mat"?A.mat.map(c=>saisieMatCh(c,prevu[c.id],sx[c.id])).join("")
   :m==="regl"?blocPaiement(t,f,P,d)+A.regl.filter(c=>!P.liste.includes(c)&&!(c===P.montant&&!P.multi)).map(c=>champCh(t,f,c,d)).join("")
   :A.reste.map(c=>champCh(t,f,c,d)).join("");
  return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in fen"><h3>${tit[0]} ${tit[1]}</h3>
   <div class="champs-saisie">${corps}</div>
   <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="fen" data-m="">Fermer</button><button class="btn pri" data-act="saveFen" data-id="${esc(f.id)}">${I.check}Enregistrer</button></div></div></div>`}
 
+/* Fiche du client : liste du matériel prévu, une case par ligne. Cocher = ligne faite (quantité prévue), décocher = 0. */
+function listeCoches(f,A){const {mat,prevu,sx}=A;const lignes=mat.flatMap(c=>{const fl=estRealise(sx[c.id])?lignesMat(sx[c.id]):null;
+  return lignesMat(prevu[c.id]).filter(x=>x.a).map((x,i)=>{const y=fl&&fl.find(z=>cleCharge(z)===cleCharge(x));return {c,i,x,ok:!!(y&&y.q!=null&&y.q>0&&(x.q==null||y.q>=x.q))}})});
+ if(!lignes.length)return"";
+ return `<div class="coches"><b class="small">À valider</b>${lignes.map(l=>`<label class="coche${l.ok?" ok":""}"><input type="checkbox" data-coche="${esc(l.c.id)}" data-i="${l.i}" data-id="${esc(f.id)}" ${l.ok?"checked":""}>
+  <span class="sens ${l.x.sens}">${l.x.sens==="r"?"Reprendre":"Livrer"}</span><span>${l.x.q==null?"?":nb(l.x.q)} × ${esc(l.x.a)}</span></label>`).join("")}</div>`}
+document.addEventListener("change",e=>{const cid=e.target.dataset&&e.target.dataset.coche;if(cid==null)return;const t=CT(),f=t&&G(e.target.dataset.id);if(!f)return;
+ const pv=lignesMat((f.donnees||{})[cid]).filter(x=>x.a),av=(t.saisies[f.id]||{})[cid],fl=estRealise(av)?lignesMat(av):[],x=pv[+e.target.dataset.i];if(!x)return;
+ const pris=new Set(),lignes=pv.map(p=>{const j=fl.findIndex((y,k)=>!pris.has(k)&&cleCharge(y)===cleCharge(p));if(j>=0)pris.add(j);const y=j>=0?fl[j]:null;
+  const q=p===x?(e.target.checked?(p.q==null?1:p.q):0):(y?y.q:0);return {...p,q,...(y&&y.n?{n:y.n}:{})}});
+ fl.forEach((y,k)=>{if(!pris.has(k))lignes.push(y)});
+ sauverDonnees(t,f,{[cid]:{...(estRealise(av)?av:{}),lignes}})});
 /* Champ montré seulement si le matériel prévu contient un article (ex. l'attestation : composteurs seulement). Réglé dans le type. */
 function siPrevu(c,f){if(!c.si)return true;const m=String(c.si).toLowerCase();
  return champsDe(f.type_id).filter(x=>x.type==="materiel").some(x=>lignesMat((f.donnees||{})[x.id]).some(l=>(l.a||"").toLowerCase().includes(m)))}
