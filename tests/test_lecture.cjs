@@ -37,4 +37,25 @@ const champs = [{ id: "a", libelle: "Date d'appel", type: "date", qui: "bureau" 
   { id: "e", libelle: "N° pièce", type: "texte", qui: "voit" }, { id: "f", libelle: "Volume estimé", type: "nombre", qui: "voit" },
   { id: "g", libelle: "Inertes (gravats)", type: "nombre", qui: "remplit" }, { id: "h", libelle: "N° de carnet", type: "texte", qui: "remplit" }];
 assert.deepEqual(L.champsDepuisTexte(ocr, champs), { a: "2026-12-02", b: "2026-12-02", c: "Après-midi", e: "ALLO-10130", f: 3 });
+
+// Matériel d'un bon d'intervention (livraison / reprise), texte OCR réel avec numéros manuscrits à côté.
+const cat = ["BAC 140 OM", "BAC 140 JA", "BAC 240 OM", "BAC 500 OM", "BAC 660 OM", "Composteur AUTO 800", "BIO SEAU"];
+const bon = `N° fiche : 20261211-67
+Nom :  RESIDENCE CAHEN MICHEL 1 5 SQUARE CAHEN
+) LIVRAISON 30 BIOSEAU GRATUITS
+| |               Livraison
+f1               1 ComposteurAUTO800 | LE MATIN
+2 BAC 500 OM    995181 (251024)
+Composteur AUTO 800
+Reprise   811370 (153316)
+2 BAC 660 OM    764485   (140219)
+1 coût d'intervention
+VENEUX LES SABLONS
+ACTIONS FAITES`;
+assert.deepEqual(L.materielDepuisTexte(bon, cat), [
+  { a: "Composteur AUTO 800", q: 1, sens: "l" }, { a: "BAC 500 OM", q: 2, sens: "l" },
+  { a: "Composteur AUTO 800", q: null, sens: "l" }, { a: "BAC 660 OM", q: 2, sens: "r" }]);
+// Article hors catalogue : gardé tel qu'écrit, sans le manuscrit.
+assert.deepEqual(L.materielDepuisTexte("Livraison\n1 BAC 770 JA   12345 (678)\n1 coût d'intervention", cat), [{ a: "BAC 770 JA", q: 1, sens: "l" }]);
+assert.deepEqual(L.champsDepuisTexte("Livraison\n30 BIO SEAU", [{ id: "m", libelle: "Matériel", type: "materiel", options: cat, qui: "voit" }]), { m: [{ a: "BIO SEAU", q: 30, sens: "l" }] });
 console.log("lecture : OK");

@@ -55,6 +55,8 @@ function editeurChamps(cs){const opt=(l,v)=>l.map(([k,t])=>`<option value="${k}"
  ${cs.length?`<ol class="champs">${cs.map((c,k)=>`<li><div class="grid2"><label class="f">Intitulé<input type="text" id="yc-lib-${k}" value="${esc(c.libelle)}" placeholder="ex. Volume estimé"></label>
   <label class="f">Nature<select id="yc-type-${k}" data-yc="${k}">${opt(TYPES_CHAMP,c.type)}</select></label></div>
   ${c.type==="choix"||c.type==="multiple"?`<label class="f">Choix possibles, séparés par des virgules<input type="text" id="yc-opt-${k}" value="${esc((c.options||[]).join(", "))}" placeholder="ex. Maison, Immeuble, Garage"></label>`:""}
+  ${c.type==="materiel"?`<label class="f">Articles proposés, séparés par des virgules<input type="text" id="yc-opt-${k}" value="${esc((c.options||[]).join(", "))}" placeholder="ex. BAC 140 OM, BAC 240 OM, Composteur 800, Bioseau"></label>
+  <p class="small muted">Sur chaque fiche : une ligne par article avec sa quantité, à livrer ou à reprendre. Lu sur les bons sous les titres « Livraison » et « Reprise ». Une ligne sans quantité est signalée « À vérifier ».</p>`:""}
   ${c.type==="nombre"?`<div class="grid2"><label class="f">Unité<input type="text" id="yc-unite-${k}" value="${esc(c.unite||"")}" placeholder="ex. m³, €, kg"></label>
   <label class="f">Catégorie de la fiche de synthèse<input type="text" id="yc-cat-${k}" value="${esc(c.categorie||"")}" placeholder="ex. Incinérables, Gravats" list="cats-synth"></label></div>`:""}
   <div class="between"><label class="f">Qui<select id="yc-qui-${k}">${opt(QUI_CHAMP,c.qui||"bureau")}</select></label>
@@ -97,7 +99,7 @@ document.addEventListener("change",e=>{if(e.target.dataset.yc!=null&&S.panel==="
 
 /* ---------- champs du type sur la fiche (bureau) ---------- */
 function carteChamps(f){const tous=champsDe(f.type_id),cs=tous.filter(c=>c.qui!=="remplit"),nr=tous.length-cs.length;if(!tous.length)return"";const d=f.donnees||{};
- return `<div class="card" id="champs-fiche"><h3>${esc(TY(f.type_id).nom)}</h3>${nr?`<p class="small muted">${nr} champ${nr>1?"s":""} rempli${nr>1?"s":""} par le chauffeur à chaque passage : voir l'historique des tournées.</p>`:""}<div class="grid2 champs-f">${cs.map(c=>`<div class="${c.type==="long"||c.type==="multiple"?"pleine":""}">${saisieChamp(c,d[c.id],"px-")}${c.qui==="voit"?`<span class="small muted">Montré au chauffeur</span>`:""}</div>`).join("")}</div></div>`}
+ return `<div class="card" id="champs-fiche"><h3>${esc(TY(f.type_id).nom)}</h3>${aVerifier(f).map(m=>`<span class="vis" style="color:var(--warn)">${I.warn}À vérifier : ${esc(m)}</span>`).join("")}${nr?`<p class="small muted">${nr} champ${nr>1?"s":""} rempli${nr>1?"s":""} par le chauffeur à chaque passage : voir l'historique des tournées.</p>`:""}<div class="grid2 champs-f">${cs.map(c=>`<div class="${c.type==="long"||c.type==="multiple"||c.type==="materiel"?"pleine":""}">${saisieChamp(c,d[c.id],"px-")}${c.qui==="voit"?`<span class="small muted">Montré au chauffeur</span>`:""}</div>`).join("")}</div></div>`}
 function lireChampsFiche(f){const cs=champsDe(f.type_id).filter(c=>c.qui!=="remplit");if(!cs.length||!document.getElementById("champs-fiche"))return;const d={...(f.donnees||{})};
  cs.forEach(c=>{const v=lireChamp(c,"px-");if(v===undefined)return;if(vide(v))delete d[c.id];else d[c.id]=v});f.donnees=d}
 
@@ -268,7 +270,7 @@ const boutonSaisie=(t,id)=>champsRemplis(t,id).length&&partie(t)?`<button class=
 function saisiePanel(){const t=T(S.form.t),id=S.form.a,g=G(id),cs=champsRemplis(t,id),d=(t.saisies||{})[id]||{};
  return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Saisies du passage">
  <div class="ph"><div class="grow"><h2>Saisies du passage</h2><span class="small muted">${esc(fullName(g))} · ${esc(tName(t))} · ${fdate(t.date)}</span></div><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
- <div class="pb"><p class="small muted">Remplies par le chauffeur sur place ; corrigez-les ici si besoin.</p><div class="grid2 champs-f">${cs.map(c=>`<div class="${c.type==="long"||c.type==="multiple"?"pleine":""}">${saisieChamp(c,d[c.id],"sx-")}</div>`).join("")}</div></div>
+ <div class="pb"><p class="small muted">Remplies par le chauffeur sur place ; corrigez-les ici si besoin.</p><div class="grid2 champs-f">${cs.map(c=>`<div class="${c.type==="long"||c.type==="multiple"||c.type==="materiel"?"pleine":""}">${saisieChamp(c,d[c.id],"sx-")}</div>`).join("")}</div></div>
  <div class="pf"><span class="grow"></span><button class="btn pri" data-act="saveSaisie">Enregistrer</button></div></aside>`}
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-act]");if(!b||!COMPTE)return;const a=b.dataset.act;
  if(a==="voirSaisie"){S.form={t:b.dataset.t,a:b.dataset.a};S.panel="saisie";render()}
