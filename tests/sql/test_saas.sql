@@ -112,6 +112,13 @@ select essai(format('select chauffeur_preuve(%L, %L, %L, ''data:text/html;base64
 \if :ok_preuve_type \else \echo 'ÉCHEC photo non JPEG acceptée' \quit \endif
 select chauffeur_tournees(:'jeton')->'tournees'->0->'preuves' ? :'f1' as ok_preuve_vue \gset
 \if :ok_preuve_vue \else \echo 'ÉCHEC photo absente côté chauffeur' \quit \endif
+-- Chargement coché au dépôt : gardé sur la tournée et renvoyé au chauffeur ; un tableau est refusé.
+select chauffeur_chargement(:'jeton', :'t1', '{"l|bac 500 om": true}') ? 'l|bac 500 om' as ok_charge \gset
+\if :ok_charge \else \echo 'ÉCHEC chargement non gardé' \quit \endif
+select chauffeur_tournees(:'jeton')->'tournees'->0->'chargement' ? 'l|bac 500 om' as ok_charge \gset
+\if :ok_charge \else \echo 'ÉCHEC chargement non gardé' \quit \endif
+select essai(format('select chauffeur_chargement(%L, %L, ''[1]'')', :'jeton', :'t1')) <> 'ok' as ok_charge_type \gset
+\if :ok_charge_type \else \echo 'ÉCHEC chargement illisible accepté' \quit \endif
 -- Départ et retour au dépôt pointés par le chauffeur : heure jamais dans le futur, effaçable, et pointage inconnu refusé.
 select (chauffeur_pointer(:'jeton', :'t1', 'depart', now() - interval '3 hours')->>'parti_le')::timestamptz < now()
    and (chauffeur_pointer(:'jeton', :'t1', 'retour', now() + interval '5 hours')->>'rentre_le')::timestamptz <= now() as ok_pointage \gset

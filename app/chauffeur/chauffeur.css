@@ -58,3 +58,10 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .synth h3{margin:0 0 6px}.syn{width:100%;border-collapse:collapse}.syn th{text-align:left;font-weight:600;padding:8px 0;border-bottom:1px solid var(--line)}
 .syn td{text-align:right;font:700 1.35rem var(--f-mono);padding:8px 0;border-bottom:1px solid var(--line);white-space:nowrap}.syn.petit td{font-size:1rem}.syn.petit{margin-top:10px}
 .lien{align-self:flex-start;text-decoration:underline;min-height:0;padding:0 2px}
+/* chargement au dépôt */
+.charge summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.charge summary b{display:inline-flex;align-items:center;gap:6px}
+.charge-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.charge-l li{border-top:1px solid var(--line,#e3e6e3);padding:8px 0}
+.charge-l label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.charge-l input{width:22px;height:22px;flex:none;margin-top:2px}

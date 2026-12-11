@@ -158,6 +158,15 @@ function aVerifier(f){const out=[];if(!f||f.isDech)return out;const d=f.donnees|
   matDouteux(v).forEach(x=>out.push(`${c.libelle} : ${x.a?`quantité manquante pour « ${x.a} »`:`article manquant (quantité ${nb(x.q)})`}`))});
  return out}
 const chipVerif=f=>{const p=aVerifier(f);return p.length?`<span class="chip warn" title="${esc(p.join("\n"))}">À vérifier</span>`:""};
+/** Bon de chargement d'une tournée : total par article du matériel à livrer (et des reprises, pour la place), avec ses clients.
+   Clé d'un article : « l|bac 500 om ». Une quantité inconnue sur un bon est comptée à part (à vérifier avant de charger). */
+const cleCharge=x=>x.sens+"|"+x.a.toLowerCase().replace(/\s+/g," ");
+function chargement(t){const m=new Map();
+ (t.ids||[]).forEach(id=>{const g=G(id);if(!g||g.isDech||(t.st&&t.st[id]==="saute"))return;
+  champsDe(g.type_id||t.type).filter(c=>c.type==="materiel"&&c.qui!=="remplit").forEach(c=>lignesMat((g.donnees||{})[c.id]).forEach(x=>{if(!x.a)return;
+   const k=cleCharge(x),e=m.get(k)||{k,a:x.a,sens:x.sens,q:0,inconnu:0,clients:[]};if(x.q==null)e.inconnu++;else e.q+=x.q;e.clients.push({id,q:x.q});m.set(k,e)}))});
+ return[...m.values()].filter(e=>e.q||e.inconnu).sort((a,b)=>a.sens.localeCompare(b.sens)||a.a.localeCompare(b.a,"fr",{numeric:true}))}
+const qteCharge=e=>`${e.q?nb(e.q):""}${e.inconnu?`${e.q?" + ":""}?`:""}`;
 function ligneMatHtml(x,dl){return`<div class="matl"><input type="text" class="mat-q" inputmode="numeric" value="${x.q==null?"":esc(x.q)}" placeholder="Qté" aria-label="Quantité">
  <input type="text" class="mat-a" value="${esc(x.a)}" ${dl?`list="${dl}"`:""} placeholder="Article" aria-label="Article" autocomplete="off">
  <select class="mat-s" aria-label="Livrer ou reprendre">${Object.entries(SENS_MAT).map(([k,t])=>`<option value="${k}" ${x.sens===k?"selected":""}>${t}</option>`).join("")}</select>

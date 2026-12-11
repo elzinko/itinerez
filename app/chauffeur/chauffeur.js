@@ -44,7 +44,7 @@ function tourView(){
  t.i=Math.min(Math.max(0,t.i||0),seq(t).length-1);const i=t.i,f=G(seq(t)[i]),st=t.st[f.id],done=Object.keys(t.st).length;
  const head=`<div class="between"><button class="btn ghost sm" style="padding-left:2px" data-act="home">← Mes tournées</button><span class="small muted" style="text-align:right">${longDate(t.date)}</span></div>
  <div class="crew">${I.truck}<span><b>${esc(CAMn(t.cam))}</b></span>${I.users}<span><b>${equipe(t).map(esc).join("</b>, <b>")}</b></span></div>
- ${blocDepart(t)}
+ ${blocChargement(t)}${blocDepart(t)}
  <div class="seg" role="group" aria-label="Affichage"><button data-act="mode" data-m="un" aria-pressed="${S.mode==="un"}">Un par un</button><button data-act="mode" data-m="tout" aria-pressed="${S.mode==="tout"}">Parcours</button></div>`;
  if(S.mode==="tout")return `${head}
  <div class="between"><span class="mono small muted">${t.ids.length} CLIENTS${t.dech?" + DÉCHETTERIE":""} · ${nb(km(seqFaite(t)))} KM</span><span class="mono small muted">${done} traité${done>1?"s":""} sur ${seq(t).length}</span></div>
@@ -88,18 +88,29 @@ async function viderDonnees(){if(envoiDonnees||!S.jeton||!sb)return;envoiDonnees
 /* ---------- départ et retour au dépôt ----------
    Heures réelles pointées par le chauffeur (servent au bilan). Hors réseau, le pointage attend sur le téléphone avec son heure. */
 const filePointages=()=>{try{return JSON.parse(LS.get("ch-pointages")||"[]")}catch(e){return[]}};
-const pointagesEnAttente=tid=>{const o={};filePointages().filter(x=>x.t===tid).forEach(x=>{if(x.q==="remarque"){o.remarque=x.txt;return}const d=x.q==="depart";o[d?"parti":"rentre"]=x.le;if(!x.le)o[d?"kmDep":"kmRet"]=null;else if(x.km!=null)o[d?"kmDep":"kmRet"]=x.km});return o};
+const pointagesEnAttente=tid=>{const o={};filePointages().filter(x=>x.t===tid).forEach(x=>{if(x.q==="remarque"){o.remarque=x.txt;return}if(x.q==="chargement"){o.charge=x.c;return}const d=x.q==="depart";o[d?"parti":"rentre"]=x.le;if(!x.le)o[d?"kmDep":"kmRet"]=null;else if(x.km!=null)o[d?"kmDep":"kmRet"]=x.km});return o};
 function pointer(t,q,le,km){const d=q==="depart";t[d?"parti":"rentre"]=le;if(!le)t[d?"kmDep":"kmRet"]=null;else if(km!=null)t[d?"kmDep":"kmRet"]=km;
  const f=filePointages().filter(x=>!(x.t===t.id&&x.q===q));f.push({t:t.id,q,le,km:le?t[d?"kmDep":"kmRet"]:null});LS.set("ch-pointages",JSON.stringify(f));viderPointages().then(render)}
+function cocherCharge(t,k,v){t.charge={...(t.charge||{})};if(v)t.charge[k]=true;else delete t.charge[k];
+ const f=filePointages().filter(x=>!(x.t===t.id&&x.q==="chargement"));f.push({t:t.id,q:"chargement",c:t.charge});LS.set("ch-pointages",JSON.stringify(f));viderPointages().then(render)}
 function remarquer(t,txt){t.remarque=txt;const f=filePointages().filter(x=>!(x.t===t.id&&x.q==="remarque"));f.push({t:t.id,q:"remarque",txt});LS.set("ch-pointages",JSON.stringify(f));viderPointages().then(render)}
 let envoiPointages=false;
 async function viderPointages(){if(envoiPointages||!S.jeton||!sb)return;envoiPointages=true;
- try{for(const x of filePointages()){const {error}=x.q==="remarque"?await sb.rpc("chauffeur_remarque",{p_jeton:S.jeton,p_tournee:x.t,p_texte:x.txt}):await sb.rpc("chauffeur_pointer",{p_jeton:S.jeton,p_tournee:x.t,p_quoi:x.q,p_quand:x.le,p_compteur:x.km??null});
+ try{for(const x of filePointages()){const {error}=x.q==="chargement"?await sb.rpc("chauffeur_chargement",{p_jeton:S.jeton,p_tournee:x.t,p_coches:x.c}):x.q==="remarque"?await sb.rpc("chauffeur_remarque",{p_jeton:S.jeton,p_tournee:x.t,p_texte:x.txt}):await sb.rpc("chauffeur_pointer",{p_jeton:S.jeton,p_tournee:x.t,p_quoi:x.q,p_quand:x.le,p_compteur:x.km??null});
    if(error&&(!navigator.onLine||/fetch|network|function|schema cache/i.test(error.message)))break;if(error)console.warn(error);
    LS.set("ch-pointages",JSON.stringify(filePointages().filter(y=>JSON.stringify(y)!==JSON.stringify(x))))}}
  finally{envoiPointages=false}}
 const enAttenteP=(t,q)=>filePointages().some(x=>x.t===t.id&&x.q===q);
 const champCompteur=(q,val,ph)=>`<label class="f compteur">Compteur du véhicule (km)<input type="text" inputmode="numeric" id="cpt-${q}" value="${val!=null?val:""}" placeholder="${ph!=null?"au moins "+ph:"ex. 123456"}" autocomplete="off"></label>`;
+/* ---------- chargement au dépôt ----------
+   Le matériel à livrer de toute la tournée, à cocher dans le camion avant de partir. */
+const manqueCharge=t=>chargement(t).filter(e=>e.sens==="l"&&!(t.charge||{})[e.k]);
+function blocChargement(t){const ch=chargement(t),l=ch.filter(e=>e.sens==="l"),r=ch.filter(e=>e.sens==="r");if(!l.length&&!r.length)return"";
+ const c=t.charge||{},n=l.filter(e=>c[e.k]).length,fini=n===l.length,att=enAttenteP(t,"chargement");
+ const nom=x=>{const g=G(x.id);return g?fullName(g):"?"};
+ return `<details class="card charge" ${!t.parti&&!fini?"open":""}><summary><b>${I.truck} Chargement</b> <span class="chip ${fini?"ok":"warn"}">${fini?"tout est chargé":`${n}/${l.length} chargé${n>1?"s":""}`}</span>${att?' <span class="small muted">en attente d\'envoi</span>':""}</summary>
+  ${l.length?`<p class="small muted" style="margin:4px 0">Cochez chaque article une fois dans le camion.</p><ul class="charge-l">${l.map(e=>`<li><label><input type="checkbox" data-charge="${esc(e.k)}" ${c[e.k]?"checked":""}><span><b class="mono">${qteCharge(e)}</b> × <b>${esc(e.a)}</b>${e.inconnu?` <span class="chip warn">quantité à vérifier avec le bureau</span>`:""}<br><span class="small muted">${e.clients.map(x=>`${esc(nom(x))} (${x.q==null?"?":nb(x.q)})`).join(", ")}</span></span></label></li>`).join("")}</ul>`:""}
+  ${r.length?`<p class="small" style="margin:8px 0 0"><b>À reprendre, place à garder :</b> ${r.map(e=>`${qteCharge(e)} × ${esc(e.a)}`).join(", ")}</p>`:""}</details>`}
 function blocDepart(t){if(!t.pointe)return"";
  if(t.parti)return `<p class="small muted pointage">${I.clock}<span>Parti du dépôt à <b>${heureDe(t.parti)}</b>${t.kmDep!=null?` · compteur <b>${nb(t.kmDep)} km</b>`:""}${enAttenteP(t,"depart")?" · en attente d'envoi":""}</span></p>
   ${(t.kmDep==null||S.corrDep===t.id)&&!t.rentre?`<div class="pointer petit">${champCompteur("depart",t.kmDep??t.compteur,null)}<button class="btn" data-act="pointer" data-q="depart">Noter</button></div>`
@@ -150,6 +161,7 @@ async function viderPhotos(){if(envoiPhotos||!S.jeton||!sb)return;envoiPhotos=tr
    if(error)console.warn(error);  // refusée (tournée retirée, base pas à jour) : abandonnée pour ne pas bloquer la file
    LS.set("ch-photos",JSON.stringify(filePhotos().filter(y=>!(y.t===x.t&&y.a===x.a&&y.le===x.le))))}}
  finally{envoiPhotos=false;render()}}
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.charge;if(k==null)return;const t=CT();if(!t)return;cocherCharge(t,k,e.target.checked)});
 document.addEventListener("change",async e=>{if(e.target.id!=="photoPreuve"||!e.target.files.length)return;const t=CT();if(!t)return;
  const file=e.target.files[0],id=e.target.dataset.id;e.target.value="";const le=new Date().toISOString();
  try{const img=await reduirePhoto(file,le);const f=filePhotos().filter(x=>!(x.t===t.id&&x.a===id));f.push({t:t.id,a:id,img,le});
@@ -172,7 +184,7 @@ function appliquer(d){
   const cam=x.camion?{id:"k"+x.id,nom:x.camion.nom,desc:x.camion.descr}:null;if(cam)CAM.push(cam);
   const eq=(x.equipiers||[]).map((n,i)=>{const e={id:`e${i}-${x.id}`,nom:n};EQ.push(e);return e.id});retenirTrace(x.trace);
   const a=anc.get(x.id),st={...(x.statuts||{}),...attente(x.id)};
-  return{id:x.id,nom:"",type:x.type||"",depart:x.depart||"",preuves:{...(x.preuves||{}),...photosEnvoyees(x.id)},pointe:"parti_le" in x,parti:x.parti_le||null,rentre:x.rentre_le||null,kmDep:x.km_depart??null,kmRet:x.km_retour??null,remarque:x.remarque||"",saisies:{...(x.saisies||{})},compteur:x.camion&&x.camion.compteur||null,motifs:{...(x.motifs||{}),...motifsEnAttente(x.id)},...pointagesEnAttente(x.id),date:x.date,ch:d.chauffeur.id,cam:cam?cam.id:"",eq,dech:x.dech?x.dech.id:"",ids:x.arrets.map(a=>a.id),envoyee:true,prog:"",st,i:a?a.i:(x.etape||0),trace:x.trace}});
+  return{id:x.id,nom:"",type:x.type||"",depart:x.depart||"",preuves:{...(x.preuves||{}),...photosEnvoyees(x.id)},pointe:"parti_le" in x,parti:x.parti_le||null,rentre:x.rentre_le||null,kmDep:x.km_depart??null,kmRet:x.km_retour??null,remarque:x.remarque||"",saisies:{...(x.saisies||{})},charge:{...(x.chargement||{})},compteur:x.camion&&x.camion.compteur||null,motifs:{...(x.motifs||{}),...motifsEnAttente(x.id)},...pointagesEnAttente(x.id),date:x.date,ch:d.chauffeur.id,cam:cam?cam.id:"",eq,dech:x.dech?x.dech.id:"",ids:x.arrets.map(a=>a.id),envoyee:true,prog:"",st,i:a?a.i:(x.etape||0),trace:x.trace}});
  F=[...fm.values()];fileDonnees().forEach(x=>{const t=TOURS.find(y=>y.id===x.t);if(t)t.saisies[x.f]=sansVide({...(t.saisies[x.f]||{}),...x.d})});DECH=[...dm.values()];if(S.tour&&!CT())S.tour=null}
 async function charger(){if(!S.jeton||!sb)return;if(typeof chargerReglages==="function")chargerReglages();
  const {data,error}=await sb.rpc("chauffeur_tournees",{p_jeton:S.jeton});
@@ -230,6 +242,9 @@ document.addEventListener("click",async e=>{
    if(k!=null&&q==="depart"&&t.kmRet!=null&&k>t.kmRet){toast(`Le compteur au départ dépasse celui du retour (${nb(t.kmRet)} km).`,4500);champ.focus();return}
    // Plus bas que le dernier relevé du véhicule : accepté après confirmation (le relevé précédent était peut-être faux).
    if(k!=null&&q==="depart"&&t.compteur!=null&&k<t.compteur&&S.confCpt!==t.id+":"+k){S.confCpt=t.id+":"+k;toast(`Plus bas que le dernier relevé de ce véhicule (${nb(t.compteur)} km). Touchez encore pour confirmer.`,5000);return}
+   // Matériel pas coché au chargement : on le rappelle avant de partir (deuxième touche pour partir quand même).
+   if(q==="depart"&&!efface&&!t.parti){const m=manqueCharge(t);if(m.length&&S.confCharge!==t.id){S.confCharge=t.id;toast(`Pas encore coché au chargement : ${m.map(e=>`${qteCharge(e)} × ${e.a}`).join(", ")}. Touchez encore « Je pars » pour partir quand même.`,7000);return}}
+   S.confCharge=null;
    S.confCpt=null;if(q==="depart")S.corrDep=null;
    const deja=q==="depart"?t.parti:t.rentre,le=efface?null:(deja||new Date().toISOString());pointer(t,q,le,efface?null:k);
    toast(efface?(q==="retour"?"Retour annulé":"Départ annulé"):deja?"Compteur noté":q==="retour"?`Retour au dépôt noté à ${heureDe(le)}`:`Départ noté à ${heureDe(le)}`);render();break}
