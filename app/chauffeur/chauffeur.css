@@ -100,3 +100,7 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .charge.compacte .charge-l .small.muted::before{content:" · "}
 .charge.compacte>p.small.muted{display:none}
 .tc.import{cursor:default;border-style:dashed}
+.tc.ajout{align-items:center;justify-content:center;text-align:center;border:2px dashed var(--line);min-height:150px;gap:6px}
+.tc.ajout .plus{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--sp,#1a7f4e);color:#fff}
+.tc.ajout .plus svg{width:28px;height:28px}
+.etapes-creation{margin:0 0 4px;padding-left:1.3em;display:flex;flex-direction:column;gap:8px;line-height:1.4}

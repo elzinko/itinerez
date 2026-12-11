@@ -16,12 +16,21 @@ function blocCreation(){if(!S.importOuvert)return"";const c=S.creation;
   <span class="tl">${I.clock}<span>${esc(c.etape)}</span></span>
   <div class="prog">${seg}</div>
   <span class="small muted">Gardez l'appli ouverte pendant la lecture.</span></div>`}
- const tys=(TYPES||[]).filter(y=>!y.archive),cur=typeImport();
- return `<div class="card"><h3>Créer ma tournée du jour</h3><p class="small muted">Prenez vos fiches en photo, bien à plat, une par photo (ou choisissez des PDF). Elles sont lues sur le téléphone et l'ordre de passage est calculé pour éviter les allers-retours.</p>
+ /* Hors création : une carte au format des tournées, avec un grand +, qui ouvre la page de création. */
+ return `<button class="tc ajout" data-act="creer"><span class="plus">${I.plus}</span><span class="tname">Créer ma tournée du jour</span><span class="small muted">À partir de vos fiches papier, en photo ou en PDF</span></button>`}
+function pageCreation(){const tys=(TYPES||[]).filter(y=>!y.archive),cur=typeImport();
+ return `<button class="btn ghost sm" style="padding-left:2px;align-self:flex-start" data-act="home">← Mes tournées</button>
+ <h2>Créer ma tournée du jour</h2>
+ <ol class="etapes-creation">
+  <li><b>Posez chaque fiche bien à plat</b>, dans un endroit éclairé, sans ombre ni reflet.</li>
+  <li><b>Prenez une photo par fiche</b>, la fiche entière dans le cadre. Un PDF de plusieurs pages marche aussi.</li>
+  <li><b>Choisissez toutes les photos ou le PDF</b> d'un coup avec le bouton ci-dessous.</li>
+  <li><b>Gardez l'appli ouverte</b> pendant la lecture : elle se fait sur le téléphone, page par page, puis l'ordre de passage est calculé pour éviter les allers-retours.</li>
+  <li>La tournée apparaît dans <b>Mes tournées</b>. Vérifiez le chargement, puis touchez <b>Je pars</b>.</li>
+ </ol>
  ${tys.length>1?`<label class="f">Type d'intervention<select id="chImportType"><option value="">Deviné d'après les fiches</option>${tys.map(y=>`<option value="${esc(y.id)}"${y.id===cur?" selected":""}>${esc(y.nom)}</option>`).join("")}</select></label>`:""}
- <label class="btn pri full" for="chImport">${I.cam||""}Photos ou PDF des fiches</label>
- ${S.erreurImport?`<p class="small" style="color:var(--danger,#e66)">Dernier essai : ${esc(S.erreurImport)}</p>`:""}
- </div>`}
+ <label class="btn pri full" for="chImport">${I.cam||""}Choisir les photos ou le PDF</label>
+ ${S.erreurImport?`<p class="small" style="color:var(--danger,#e66)">Dernier essai : ${esc(S.erreurImport)}</p>`:""}`}
 /* Champ de fichiers posé une fois pour toutes hors de l'écran redessiné : le choix survit à un rafraîchissement. */
 if(!document.getElementById("chImport")){const i=document.createElement("input");Object.assign(i,{type:"file",id:"chImport",accept:"image/*,application/pdf",multiple:true,hidden:true});document.body.appendChild(i)}
 /* Type des fiches importées : choisi dans la liste (gardé pour la fois suivante), ou le seul type actif. */
@@ -35,7 +44,7 @@ document.addEventListener("change",async e=>{if(e.target.id!=="chImport"||!e.tar
    const m=/page (\d+)\/(\d+)/.exec(etape),o=/OCR page (\d+)/.exec(etape);
    if(m){c.pages=c.base+ +m[2];c.page=c.base+ +m[1]-1;c.lecture=true}else if(o){c.page=c.base+ +o[1]-1;c.lecture=true}}
   if(av!=null)c.av=av;render()};
- S.creation={etape:"Préparation de la lecture",av:0,docs:files.length,pages:files.every(f=>/^image\//.test(f.type||""))?files.length:0,page:0,base:0,fiches:0,lecture:true};render();
+ S.pageCreation=false;S.tour=null;S.creation={etape:"Préparation de la lecture",av:0,docs:files.length,pages:files.every(f=>/^image\//.test(f.type||""))?files.length:0,page:0,base:0,fiches:0,lecture:true};render();
  try{verrouEcran=await navigator.wakeLock?.request("screen")}catch(_){}
  try{const lus=[],bilan=[];let motif="";
   for(const [i,f] of files.entries()){
@@ -70,5 +79,5 @@ document.addEventListener("change",async e=>{if(e.target.id!=="chImport"||!e.tar
   S.creation=null;await charger();S.tour=data;S.mode="un";S.synth=false;render();scrollTo({top:0});
   const ko=ordre.filter(f=>!aPos(f)).length;
   toast(`Tournée prête : ${ordre.length} client${ordre.length>1?"s":""}${ko?`, dont ${ko} sans adresse trouvée (en fin de liste)`:""}. Touchez « Je pars » pour démarrer.`,6000)}
- catch(x){S.creation=null;S.erreurImport=S.erreurImport||x.message||String(x);render();toast(/fetch|network/i.test(x.message||"")?"Pas de connexion Internet : la tournée n'a pas pu être enregistrée.":x.message||String(x),6000)}
+ catch(x){S.creation=null;S.pageCreation=true;S.erreurImport=S.erreurImport||x.message||String(x);render();toast(/fetch|network/i.test(x.message||"")?"Pas de connexion Internet : la tournée n'a pas pu être enregistrée.":x.message||String(x),6000)}
  finally{try{verrouEcran&&verrouEcran.release()}catch(_){}verrouEcran=null}});

@@ -7,7 +7,7 @@ const CT=()=>T(S.tour);
 function render(){
  $("#sub").textContent=S.me?`${S.entNom?S.entNom+" · ":""}${CHn(S.me)}`:"Appli chauffeur";
  $("#topR").innerHTML=S.me?`<button class="btn ghost sm" data-act="logout">${I.out}Sortir</button>`:"";
- $("#main").innerHTML=!sb?`<div class="empty">Service pas encore configuré.</div>`:!S.me?(S.jeton&&!S.charge?`<div class="empty">Chargement…</div>`:login()):CT()?(S.synth?synthView():tourView()):S.past?pastView():home();
+ $("#main").innerHTML=!sb?`<div class="empty">Service pas encore configuré.</div>`:!S.me?(S.jeton&&!S.charge?`<div class="empty">Chargement…</div>`:login()):CT()?(S.synth?synthView():tourView()):S.past?pastView():S.pageCreation&&typeof pageCreation==="function"?pageCreation():home();
  $("#bottom").innerHTML=S.me&&CT()&&!S.synth&&S.mode==="un"&&seq(CT()).length&&!(CT().pointe&&!CT().parti)?dock():"";
  monterCartes();
 }
@@ -33,8 +33,8 @@ function home(){
  const mine=TOURS.filter(t=>t.ch===S.me&&t.envoyee).sort((a,b)=>a.date.localeCompare(b.date));
  const todo=mine.filter(t=>statut(t)[0]!=="Terminée"),done=mine.filter(t=>statut(t)[0]==="Terminée");
  return `<h2>Mes tournées</h2>
- ${typeof blocCreation==="function"?blocCreation():""}
- ${todo.length?`<ul class="flist">${todo.map(t=>`<li>${card(t)}</li>`).join("")}</ul>`:`<div class="empty">Aucune tournée à faire.</div>`}
+ ${(()=>{const cr=typeof blocCreation==="function"?blocCreation():"";
+  return todo.length||cr?`<ul class="flist">${cr?`<li>${cr}</li>`:""}${todo.map(t=>`<li>${card(t)}</li>`).join("")}</ul>`:`<div class="empty">Aucune tournée à faire.</div>`})()}
  ${done.length?`<button class="btn full" data-act="past">${I.clock}Tournées passées (${done.length})</button>`:""}`}
 function pastView(){const done=TOURS.filter(t=>t.ch===S.me&&t.envoyee&&statut(t)[0]==="Terminée").sort((a,b)=>b.date.localeCompare(a.date));
  return `<button class="btn ghost sm" style="padding-left:2px;align-self:flex-start" data-act="home">← Mes tournées</button><h2>Tournées passées</h2>
@@ -293,11 +293,12 @@ document.addEventListener("click",async e=>{
    S.jeton=data;LS.set("ch-jeton",data);Suivi.evenement("chauffeur_connexion");S.charge=false;render();await charger();break}
   case "logout":go(deconnecter);break;
   case "open":go(()=>{S.tour=el.dataset.id;S.mode="un";S.synth=false});break;
-  case "home":go(()=>{S.tour=null;S.past=false;S.synth=false});charger();break;
+  case "home":go(()=>{S.tour=null;S.past=false;S.synth=false;S.pageCreation=false});charger();break;
   case "synth":go(()=>S.synth=el.dataset.v!=="0");break;
   case "saveRemarque":{const txt=($("#remarque")?.value||"").trim().slice(0,2000);remarquer(t,txt);toast(navigator.onLine?"Remarque enregistrée":"Gardée sur le téléphone : envoi au retour du réseau");render();break}
   case "corrDep":S.corrDep=t.id;render();setTimeout(()=>$("#cpt-depart")?.focus(),0);break;
   case "past":go(()=>S.past=true);break;
+  case "creer":go(()=>S.pageCreation=true);break;
   case "mode":go(()=>S.mode=el.dataset.m);break;
   case "etapeDep":S.etapeDep={id:t.id,k:+el.dataset.k};render();scrollTo({top:0});break;
   case "volet":{const f=G(seq(t)[t.i]);if(f&&document.querySelector(".champs-saisie"))enregistrerSaisie(t,f,true);S.volet={id:f&&f.id,k:+el.dataset.k};render();scrollTo({top:0});break}
