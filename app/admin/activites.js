@@ -55,6 +55,8 @@ function editeurChamps(cs){const opt=(l,v)=>l.map(([k,t])=>`<option value="${k}"
  ${cs.length?`<ol class="champs">${cs.map((c,k)=>`<li><div class="grid2"><label class="f">Intitulé<input type="text" id="yc-lib-${k}" value="${esc(c.libelle)}" placeholder="ex. Volume estimé"></label>
   <label class="f">Nature<select id="yc-type-${k}" data-yc="${k}">${opt(TYPES_CHAMP,c.type)}</select></label></div>
   ${c.type==="choix"||c.type==="multiple"?`<label class="f">Choix possibles, séparés par des virgules<input type="text" id="yc-opt-${k}" value="${esc((c.options||[]).join(", "))}" placeholder="ex. Maison, Immeuble, Garage"></label>`:""}
+  ${(c.type==="choix"||c.type==="multiple")&&(c.options||[]).some(o=>/ch[eè]que/i.test(o))?`<label class="f">Chèque à l'ordre de<input type="text" id="yc-ordre-${k}" value="${esc(c.ordre||"")}" placeholder="ex. Trésor public"></label>
+  <p class="small muted">Rappelé à l'équipe sur place. Dans l'appli chauffeur, « Chèque » ouvre l'appareil photo : le montant et le numéro sont lus sur la photo.</p>`:""}
   ${c.type==="materiel"?`<label class="f">Articles proposés, séparés par des virgules<input type="text" id="yc-opt-${k}" value="${esc((c.options||[]).join(", "))}" placeholder="ex. BAC 140 OM, BAC 240 OM, Composteur 800, Bioseau"></label>
   <p class="small muted">Sur chaque fiche : une ligne par article avec sa quantité, à livrer ou à reprendre. Lu sur les bons sous les titres « Livraison » et « Reprise ». Une ligne sans quantité est signalée « À vérifier ».</p>`:""}
   ${c.type==="nombre"?`<div class="grid2"><label class="f">Unité<input type="text" id="yc-unite-${k}" value="${esc(c.unite||"")}" placeholder="ex. m³, €, kg"></label>
@@ -66,7 +68,7 @@ function editeurChamps(cs){const opt=(l,v)=>l.map(([k,t])=>`<option value="${k}"
 const listeOptions=s=>[...new Set(String(s||"").split(/[,;\n]/).map(x=>x.trim()).filter(Boolean))];
 function lireChampsType(){const cs=S.form.champs||[];cs.forEach((c,k)=>{const v=id=>$(`#yc-${id}-${k}`);if(!v("lib"))return;
   c.libelle=v("lib").value.trim();c.type=v("type").value;c.qui=v("qui").value;c.alias=v("alias").value.trim();if(v("dem"))c.demande=v("dem").checked;else delete c.demande;
-  if(v("opt"))c.options=listeOptions(v("opt").value);if(v("unite"))c.unite=v("unite").value.trim();if(v("cat"))c.categorie=v("cat").value.trim()});return cs}
+  if(v("opt"))c.options=listeOptions(v("opt").value);if(v("unite"))c.unite=v("unite").value.trim();if(v("cat"))c.categorie=v("cat").value.trim();if(v("ordre")){const o=v("ordre").value.trim();if(o)c.ordre=o;else delete c.ordre}});return cs}
 function lireType(){lireChampsType();const y=S.form;y.nom=$("#y-nom").value.trim();y.descr=$("#y-descr").value.trim();y.duree=Math.max(0,Math.min(600,Math.round(+$("#y-duree").value||0)));y.couleur=$("#y-couleur").value||y.couleur;if($("#y-enligne"))y.en_ligne=$("#y-enligne").checked}
 async function enregistrerType(y,msg){await enr(async()=>{await sauver("types_intervention",y);const ex=TY(y.id);if(ex)Object.assign(ex,y);else TYPES.push({...y});S.panel=null},msg)}
 async function actionActivites(a,el){

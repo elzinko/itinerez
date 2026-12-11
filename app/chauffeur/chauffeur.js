@@ -330,7 +330,7 @@ document.addEventListener("click",async e=>{
   case "next":if(t.i<seq(t).length-1){t.i++;noterEtape(t)}render();break;
   case "goto":t.i=+el.dataset.i;noterEtape(t);render();if(S.mode==="un")scrollTo({top:0,behavior:"smooth"});break;
   case "paie":{const f=G(seq(t)[t.i]);if(!f)return;if(document.querySelector(".champs-saisie"))enregistrerSaisie(t,f,true);
-   S.paie={...(S.paie||{}),[f.id]:el.dataset.v};render();
+   if(el.dataset.v)S.paie={...(S.paie||{}),[f.id]:el.dataset.v};render();
    if(el.dataset.photo){const i=document.getElementById("photoCheque");i.dataset.id=f.id;i.click()}break}
   case "saveDonnees":{const f=G(el.dataset.id);if(!f)return;enregistrerSaisie(t,f,false);break}
   case "pointer":{const q=el.dataset.q,efface=el.dataset.v==="0",champ=$("#cpt-"+q);let k=null;
@@ -430,13 +430,21 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-mc]");if(!
    Le chauffeur touche le mode ; « Chèque » ouvre l'appareil photo : la photo est gardée comme document, et le montant
    et le numéro sont lus sur le téléphone (à vérifier). En espèces, seul le montant est demandé. */
 const I_EURO=sv('<path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10h9M4 14h9"/>');
-function paiementDe(cs){const mode=cs.find(c=>c.type==="choix"&&(c.options||[]).some(o=>/ch[eè]que/i.test(o)));if(!mode)return null;
- const montant=cs.find(c=>c.type==="nombre"&&(/€|eur/i.test(c.unite||"")||/montant/i.test(c.libelle))),numero=cs.find(c=>c!==mode&&c.type==="texte"&&/ch[eè]que/i.test(c.libelle));
- return {mode,montant,numero,liste:[mode,montant,numero].filter(Boolean)}}
+function paiementDe(cs){const mode=cs.find(c=>(c.type==="choix"||c.type==="multiple")&&(c.options||[]).some(o=>/ch[eè]que/i.test(o)));if(!mode)return null;
+ const euros=cs.filter(c=>c.type==="nombre"&&(/€|eur/i.test(c.unite||"")||/montant/i.test(c.libelle))),numero=cs.find(c=>c!==mode&&c.type==="texte"&&/ch[eè]que/i.test(c.libelle));
+ const montant=euros.find(c=>/ch[eè]que/i.test(c.libelle))||euros[0],multi=mode.type==="multiple";
+ /* Plusieurs moyens cochables (ex. espèces et chèque, chacun son montant) : les cases et les montants restent comme sur la fiche. */
+ return {mode,montant,numero,multi,liste:multi?[mode,numero].filter(Boolean):[mode,montant,numero].filter(Boolean)}}
 const estCheque=v=>/ch[eè]que/i.test(v||""),sansMontant=v=>/rien|aucun|gratuit/i.test(v||"");
-function blocPaiement(t,f,P,d){const v=(S.paie||{})[f.id]??d[P.mode.id]??"",lu=S.chequeLu&&S.chequeLu.f===f.id?S.chequeLu:null;
+function blocPaiement(t,f,P,d){if(P.multi){const lu=S.chequeLu&&S.chequeLu.f===f.id?S.chequeLu:null;
+  return `${saisieChamp(P.mode,d[P.mode.id],"cx-")}${P.mode.ordre?`<span class="small">Chèque à l'ordre de <b>${esc(P.mode.ordre)}</b></span>`:""}
+  ${lu&&lu.etat?`<p class="small" style="margin:0;color:var(--muted)">${esc(lu.etat)}</p>`:""}
+  <button type="button" class="btn sm" style="align-self:flex-start" data-act="paie" data-v="" data-photo="1">${I.cam}${(t.preuves||{})[f.id+"#doc"]?"Reprendre la photo du chèque":"Photo du chèque"}</button>
+  ${P.numero?saisieChamp(P.numero,d[P.numero.id],"cx-"):""}`}
+ const v=(S.paie||{})[f.id]??d[P.mode.id]??"",lu=S.chequeLu&&S.chequeLu.f===f.id?S.chequeLu:null;
  return `<div class="f paie"><span>${esc(P.mode.libelle)}</span>
  <div class="paie-modes">${P.mode.options.map(o=>`<button type="button" class="btn sm${o===v?" pri":""}" data-act="paie" data-v="${esc(o)}" ${estCheque(o)?'data-photo="1"':""}>${estCheque(o)?I.cam:""}${esc(o)}</button>`).join("")}</div>
+${P.mode.ordre&&(estCheque(v)||!v)?`<span class="small" style="text-transform:none;letter-spacing:0;font-weight:500">Chèque à l'ordre de <b>${esc(P.mode.ordre)}</b>${P.mode.options.filter(o=>!sansMontant(o)).length===1?" uniquement":""}</span>`:""}
  <input type="hidden" id="cx-${esc(P.mode.id)}" value="${esc(v)}"></div>
  ${lu&&lu.etat&&estCheque(v)?`<p class="small" style="margin:0;color:var(--muted)">${esc(lu.etat)}</p>`:""}
  ${v&&!sansMontant(v)&&P.montant?saisieChamp(P.montant,d[P.montant.id],"cx-"):""}
@@ -458,7 +466,7 @@ document.addEventListener("change",async e=>{if(e.target.id!=="photoCheque"||!e.
  try{const img=await reduirePhoto(file,le);const q=filePhotos().filter(x=>!(x.t===t.id&&x.a===k));q.push({t:t.id,a:k,img,le});
   try{localStorage.setItem("ch-photos",JSON.stringify(q))}catch(_){toast("Mémoire du téléphone pleine : reconnectez-vous pour envoyer les photos en attente.",5000)}
   t.preuves={...(t.preuves||{}),[k]:le};viderPhotos()}catch(x){toast(x.message,4000)}
- try{const {texte}=await ocrDetail(await imagePourOcr(file)),r=lireCheque(texte),d={[P.mode.id]:(S.paie||{})[fid]||P.mode.options.find(estCheque)};
+ try{const {texte}=await ocrDetail(await imagePourOcr(file)),r=lireCheque(texte),oc=P.mode.options.find(estCheque),av=(t.saisies[fid]||{})[P.mode.id],d={[P.mode.id]:P.multi?[...new Set([...[].concat(av||[]),oc])]:(S.paie||{})[fid]||oc};
   if(r.montant!=null&&P.montant)d[P.montant.id]=r.montant;if(r.numero&&P.numero)d[P.numero.id]=r.numero;
   sauverDonnees(t,f,d);if(S.paie)delete S.paie[fid];
   S.chequeLu={f:fid,etat:r.montant!=null||r.numero?"Lu sur la photo : vérifiez le montant et le numéro.":"Photo gardée. Montant et numéro pas lus : tapez-les."}}
