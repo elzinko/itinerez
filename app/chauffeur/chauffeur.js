@@ -64,7 +64,7 @@ function tourView(){
   ${f.infos?`<div class="infos"><b>${f.isDech?"Horaires et consignes":"Infos"}</b>${esc(f.infos)}</div>`:""}
   <div class="two">${f.tel?`<a class="btn call" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}<span>Appeler<small>${esc(f.tel)}</small></span></a>`:`<span></span>`}<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}Itinéraire</a></div>
   ${f.isDech?"":blocChamps(t,f)}
-  ${st==="saute"?"":S.base12?blocPhoto(t,f.id):""}
+  ${st==="saute"?"":S.base12?blocPhoto(t,f.id)+(f.isDech?"":blocDoc(t,f.id)):""}
   ${t.pointe&&!st?S.saut===f.id?`<div class="saut"><label class="f">Pourquoi ? (facultatif)<input type="text" id="motif" maxlength="300" placeholder="ex. route barrée, client absent prévenu"></label>
    <div class="row"><button class="btn" data-act="sautNon">Retour</button><button class="btn pri" data-act="sauter" data-id="${esc(f.id)}">Confirmer : je n'y vais pas</button></div></div>`
    :`<button class="btn ghost sm" style="align-self:flex-start" data-act="sautOui" data-id="${esc(f.id)}">${I.next}Je n'y vais pas</button>`:""}
@@ -156,6 +156,10 @@ function synthView(){const t=CT(),s=synthese(t),D_=t.dech&&D(t.dech),nom=id=>{co
    Prise au passage, réduite et horodatée sur l'image, puis envoyée ; hors réseau, elle attend sur le téléphone. */
 const filePhotos=()=>{try{return JSON.parse(LS.get("ch-photos")||"[]")}catch(e){return[]}};
 const photosEnvoyees=tid=>{const o={};filePhotos().filter(x=>x.t===tid).forEach(x=>o[x.a]=x.le);return o};
+/* Deuxième photo d'un arrêt : document remis ou signé sur place (chèque, attestation, bon signé). Rangée sous « <arrêt>#doc ». */
+function blocDoc(t,id){const k=id+"#doc",le=t.preuves&&t.preuves[k],att=filePhotos().some(x=>x.t===t.id&&x.a===k);
+ return `<div class="photo-preuve"><label class="btn" for="photoDoc">${I.doc}${le?"Reprendre la photo du document":"Photo d'un document (chèque, attestation…)"}</label><input type="file" id="photoDoc" accept="image/*" capture="environment" hidden data-id="${esc(k)}">
+ ${le?`<span class="small ${att?"muted":""}">${att?"En attente d'envoi · ":""}Prise le ${new Date(le).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span>`:""}</div>`}
 function blocPhoto(t,id){const le=t.preuves&&t.preuves[id],att=filePhotos().some(x=>x.t===t.id&&x.a===id);
  return `<div class="photo-preuve"><label class="btn ${le?"":"pri"}" for="photoPreuve">${I.cam}${le?"Reprendre la photo":"Photo de preuve"}</label><input type="file" id="photoPreuve" accept="image/*" capture="environment" hidden data-id="${esc(id)}">
  ${le?`<span class="small ${att?"muted":""}">${att?"En attente d'envoi · ":""}Prise le ${new Date(le).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span>`:`<span class="small muted">Horodatée, visible au bureau.</span>`}</div>`}
@@ -176,7 +180,7 @@ async function viderPhotos(){if(envoiPhotos||!S.jeton||!sb)return;envoiPhotos=tr
    LS.set("ch-photos",JSON.stringify(filePhotos().filter(y=>!(y.t===x.t&&y.a===x.a&&y.le===x.le))))}}
  finally{envoiPhotos=false;render()}}
 document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.charge;if(k==null)return;const t=CT();if(!t)return;cocherCharge(t,k,e.target.checked)});
-document.addEventListener("change",async e=>{if(e.target.id!=="photoPreuve"||!e.target.files.length)return;const t=CT();if(!t)return;
+document.addEventListener("change",async e=>{if((e.target.id!=="photoPreuve"&&e.target.id!=="photoDoc")||!e.target.files.length)return;const t=CT();if(!t)return;
  const file=e.target.files[0],id=e.target.dataset.id;e.target.value="";const le=new Date().toISOString();
  try{const img=await reduirePhoto(file,le);const f=filePhotos().filter(x=>!(x.t===t.id&&x.a===id));f.push({t:t.id,a:id,img,le});
   try{localStorage.setItem("ch-photos",JSON.stringify(f))}catch(_){toast("Mémoire du téléphone pleine : reconnectez-vous pour envoyer les photos en attente.",5000);return}

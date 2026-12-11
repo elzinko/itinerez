@@ -112,6 +112,13 @@ select essai(format('select chauffeur_preuve(%L, %L, %L, ''data:text/html;base64
 \if :ok_preuve_type \else \echo 'ÉCHEC photo non JPEG acceptée' \quit \endif
 select chauffeur_tournees(:'jeton')->'tournees'->0->'preuves' ? :'f1' as ok_preuve_vue \gset
 \if :ok_preuve_vue \else \echo 'ÉCHEC photo absente côté chauffeur' \quit \endif
+-- Photo d'un document (chèque, attestation) : deuxième photo du même arrêt, rien d'autre après le « # ».
+select chauffeur_preuve(:'jeton', :'t1', :'f1' || '#doc', 'data:image/jpeg;base64,AAAA') <= now() as ok_doc \gset
+\if :ok_doc \else \echo 'ÉCHEC photo du document refusée' \quit \endif
+select chauffeur_tournees(:'jeton')->'tournees'->0->'preuves' ? (:'f1' || '#doc') as ok_doc \gset
+\if :ok_doc \else \echo 'ÉCHEC photo du document refusée' \quit \endif
+select essai(format('select chauffeur_preuve(%L, %L, %L, ''data:image/jpeg;base64,AAAA'')', :'jeton', :'t1', :'f1' || '#autre')) <> 'ok' as ok_doc2 \gset
+\if :ok_doc2 \else \echo 'ÉCHEC suffixe de photo inconnu accepté' \quit \endif
 -- Chargement coché au dépôt : gardé sur la tournée et renvoyé au chauffeur ; un tableau est refusé.
 select chauffeur_chargement(:'jeton', :'t1', '{"l|bac 500 om": true}') ? 'l|bac 500 om' as ok_charge \gset
 \if :ok_charge \else \echo 'ÉCHEC chargement non gardé' \quit \endif
@@ -247,7 +254,8 @@ select chauffeur_donnees(:'jeton', :'t1', :'fa', '{"fait":null}') = '{}'::jsonb
 \if :ok_saisie_vue \else \echo 'ÉCHEC effacement ou lecture des saisies du passage' \quit \endif
 reset role;
 set role authenticated;
-select (select count(*) from preuves) = 1 as ok_preuve_admin \gset
+-- photo de preuve + photo du document du même arrêt
+select (select count(*) from preuves) = 2 as ok_preuve_admin \gset
 \if :ok_preuve_admin \else \echo 'ÉCHEC photo invisible au bureau' \quit \endif
 select set_config('test.uid', '00000000-0000-0000-0000-00000000000b', false);
 select (select count(*) from types_intervention) = 0 and (select count(*) from preuves) = 0 as ok_types_isoles \gset
