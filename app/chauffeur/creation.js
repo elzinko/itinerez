@@ -13,7 +13,7 @@ function blocCreation(){if(!S.importOuvert)return"";const c=S.creation;
   <span class="between"><span class="tdate">${longDate(TODAY)}</span><span class="chip info">Création en cours</span></span>
   <span class="tname">Nouvelle tournée</span>
   <span class="kv"><span><b>${fait}/${c.pages||"?"}</b>page${tot>1?"s":""} lue${fait>1?"s":""}</span><span><b>${c.fiches||0}</b>fiche${(c.fiches||0)>1?"s":""}</span><span><b>${Math.round(100*(c.av||0))} %</b>fait</span></span>
-  <span class="tl">${I.clock}<span>${esc(c.etape)}</span></span>
+  <span class="tl une-ligne">${I.clock}<span>${esc(c.lecture&&c.pages&&/page/i.test(c.etape||"")?`Lecture de la page ${Math.min(fait+1,c.pages)} sur ${c.pages}`:(c.etape||"").replace(/^Document \d+ sur \d+ : /,""))}</span></span>
   <div class="prog">${seg}</div>
   <span class="small muted">Gardez l'appli ouverte pendant la lecture.</span></div>`}
  /* Hors création : une carte au format des tournées, avec un grand +, qui ouvre la page de création. */
