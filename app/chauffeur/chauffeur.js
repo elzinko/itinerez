@@ -44,7 +44,7 @@ function pastView(){const done=TOURS.filter(t=>t.ch===S.me&&t.envoyee&&statut(t)
  return `<button class="btn ghost sm" style="padding-left:2px;align-self:flex-start" data-act="home">← Mes tournées</button><h2>Tournées passées</h2>
  <ul class="flist">${done.map(t=>`<li>${card(t)}</li>`).join("")}</ul>`}
 /* Étapes avant le départ en « Un par un » : Chargement (s'il y a du matériel) puis Départ. */
-function etapesDep(t){const aCharger=!!chargement(t).length,et=[...(aCharger?["Chargement"]:[]),"Départ"];
+function etapesDep(t){const aCharger=!!chargement(t).length,et=[...(aCharger?["Chargement"]:[]),"Parcours","Départ"];
  return {aCharger,et,k:S.etapeDep&&S.etapeDep.id===t.id?Math.min(S.etapeDep.k,et.length-1):0}}
 /* Barre du bas avant le départ, comme celle des fiches : précédent, action de l'étape, suivant. */
 function dockDep(){const t=CT(),{et,k}=etapesDep(t),der=k===et.length-1;
@@ -63,12 +63,15 @@ function tourView(){
    <span class="small muted">${longDate(t.date)} · ${seq(t).length} arrêt${seq(t).length>1?"s":""}</span><button class="btn ghost sm" data-act="mode" data-m="tout">Parcours</button></div>
    ${et.length>1?`<div class="volets" role="tablist">${et.map((x,j)=>`<button role="tab" aria-selected="${j===k}" data-act="etapeDep" data-k="${j}">${j+1}. ${x}</button>`).join("")}</div>`:""}
    ${nomEt==="Chargement"?blocChargement(t,true)
+    :nomEt==="Parcours"?`<div class="card parcours-dep"><span class="mono small muted">${seq(t).length} ARRÊTS · ${nb(km(seq(t)))} KM · ${fdur(duree(seq(t),t))}</span>
+      <div class="map" style="flex:1 1 auto;min-height:200px">${mapSVG(seq(t),{h:"p",st:t.st})}</div>
+      <ol class="mini-arrets">${seq(t).map((id,j)=>{const g=G(id);return `<li><b>${j+1}</b> ${esc(g.isDech?g.nom:fullName(g))} <span class="muted">· ${esc(g.ville||"")}</span></li>`}).join("")}</ol></div>`
     :`<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="crew">${I.truck}<span><b>${esc(CAMn(t.cam))}</b></span>${I.users}<span><b>${equipe(t).map(esc).join("</b>, <b>")}</b></span></div>
       ${aCharger?`<p class="small muted" style="margin:0">Chargement : ${(()=>{const l=chargement(t).filter(e=>e.sens==="l"),n=l.filter(e=>(t.charge||{})[e.k]).length;return n===l.length?"tout est coché":`${n} sur ${l.length} coché${n>1?"s":""}`})()}</p>`:""}
       ${blocDepart(t,true)}<p class="small muted" style="margin:0">La première fiche s'affichera quand vous toucherez « Je pars », en bas.</p></div>`}
    ${popupCharge(t)}`}
  /* « Un par un » une fois parti : en-tête réduit à une ligne, pour que chaque volet de l'arrêt tienne sur l'écran. */
- const seg=`<div class="seg" role="group" aria-label="Affichage"><button data-act="mode" data-m="un" aria-pressed="${S.mode==="un"}">Un par un</button><button data-act="mode" data-m="tout" aria-pressed="${S.mode==="tout"}">Parcours</button></div>`;
+ const seg=`<div class="seg" role="group" aria-label="Affichage"><button data-act="mode" data-m="un" aria-pressed="${S.mode==="un"}">Étape par étape</button><button data-act="mode" data-m="tout" aria-pressed="${S.mode==="tout"}">Parcours</button></div>`;
  if(S.mode==="un"&&t.pointe&&t.parti&&!t.rentre){
   const ouvert=S.corrDep===t.id||S.imprevu===t.id||retoursDe(t).some(r=>!r.fin);
   var head=`<div class="entete-court"><button class="btn ghost sm" style="padding-left:2px" data-act="home" aria-label="Mes tournées">${I.prev}</button>
@@ -79,7 +82,7 @@ function tourView(){
  <div class="crew">${I.truck}<span><b>${esc(CAMn(t.cam))}</b></span>${I.users}<span><b>${equipe(t).map(esc).join("</b>, <b>")}</b></span></div>
  ${blocChargement(t)}${blocDepart(t)}${blocImprevu(t)}${popupCharge(t)}
  ${seg}`;
- if(S.mode==="tout")return `${head}
+ if(S.mode==="tout")return `<button class="btn pri full" data-act="mode" data-m="un">${I.prev}Revenir étape par étape</button>${head}
  <div class="between"><span class="mono small muted">${t.ids.length} CLIENTS${t.dech?" + DÉCHETTERIE":""} · ${nb(km(seqFaite(t)))} KM</span><span class="mono small muted">${done} traité${done>1?"s":""} sur ${seq(t).length}</span></div>
  ${progBar(t,i)}
  <div class="map stick" style="height:260px">${mapSVG(seq(t),{h:260,st:t.st,cur:i,act:"goto",fitCur:true})}</div>

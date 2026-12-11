@@ -140,3 +140,6 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .pe-pied .n.off{background:var(--surface);color:var(--ink);border-color:var(--line)}.pe-pied .n.off svg{color:var(--bad)}
 .stepcard.plein .map.troncon{flex:1 1 auto;min-height:160px}
 .dock .btn{white-space:normal;line-height:1.1;min-width:0;gap:6px}.dock .btn svg{flex:none}
+.parcours-dep{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 300px);min-height:360px}
+.mini-arrets{margin:0;padding:0;list-style:none;overflow:auto;max-height:38%;font-size:.9rem;display:flex;flex-direction:column;gap:2px}
+.mini-arrets b{display:inline-block;min-width:1.6em;font-family:var(--f-mono)}
