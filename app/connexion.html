@@ -57,6 +57,8 @@ footer a{color:inherit}
   </form>
  </div>
 </div>
+<p id="demoLien" class="small" hidden style="text-align:center;margin-top:14px">Version de test : <a href="/admin/?demo=1">entrer sans compte (démo, données fictives)</a></p>
+<script>if(!["itinerez.vercel.app"].includes(location.hostname))document.getElementById("demoLien").hidden=false</script>
 <footer><a href="/mentions.html">Mentions légales</a> · <a href="/confidentialite.html">Confidentialité</a> · <a href="/cgv.html">CGV</a> · <a href="#cookies-choix">Cookies</a></footer>
 <script src="/vendor/supabase/supabase.js"></script>
 <script src="/lib/config.js"></script>

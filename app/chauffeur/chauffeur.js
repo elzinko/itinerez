@@ -26,7 +26,7 @@ function card(t){const [l,c]=statut(t),d=Object.keys(t.st).length,o=(t.eq||[]).m
  <span class="between"><span class="tdate">${longDate(t.date)}</span><span class="chip ${c}">${l}</span></span>
  ${t.nom?`<span class="tname">${esc(t.nom)}</span>`:""}
  <span class="kv"><span><b>${t.ids.length}</b>client${t.ids.length>1?"s":""}</span><span><b>${nb(km(seq(t)))}</b>km</span><span><b>${fdur(duree(seq(t),t))}</b>estimées</span></span>
- <span class="tl">${I.truck}<span>Camion <b>${esc(CAMn(t.cam))}</b></span></span>
+ <span class="tl">${I.truck}<span>Véhicule <b>${esc(CAMn(t.cam))}</b></span></span>
  <span class="tl">${I.users}<span>${o.length?`Avec <b>${o.map(esc).join("</b> et <b>")}</b>`:"Seul à bord"}</span></span>
  ${d?`${progBar(t)}<span class="mono small muted">${d} / ${seq(t).length} étapes faites</span>`:""}</button>`}
 function home(){
@@ -98,7 +98,7 @@ async function viderPointages(){if(envoiPointages||!S.jeton||!sb)return;envoiPoi
    LS.set("ch-pointages",JSON.stringify(filePointages().filter(y=>JSON.stringify(y)!==JSON.stringify(x))))}}
  finally{envoiPointages=false}}
 const enAttenteP=(t,q)=>filePointages().some(x=>x.t===t.id&&x.q===q);
-const champCompteur=(q,val,ph)=>`<label class="f compteur">Compteur du camion (km)<input type="text" inputmode="numeric" id="cpt-${q}" value="${val!=null?val:""}" placeholder="${ph!=null?"au moins "+ph:"ex. 123456"}" autocomplete="off"></label>`;
+const champCompteur=(q,val,ph)=>`<label class="f compteur">Compteur du véhicule (km)<input type="text" inputmode="numeric" id="cpt-${q}" value="${val!=null?val:""}" placeholder="${ph!=null?"au moins "+ph:"ex. 123456"}" autocomplete="off"></label>`;
 function blocDepart(t){if(!t.pointe)return"";
  if(t.parti)return `<p class="small muted pointage">${I.clock}<span>Parti du dépôt à <b>${heureDe(t.parti)}</b>${t.kmDep!=null?` · compteur <b>${nb(t.kmDep)} km</b>`:""}${enAttenteP(t,"depart")?" · en attente d'envoi":""}</span></p>
   ${(t.kmDep==null||S.corrDep===t.id)&&!t.rentre?`<div class="pointer petit">${champCompteur("depart",t.kmDep??t.compteur,null)}<button class="btn" data-act="pointer" data-q="depart">Noter</button></div>`
@@ -226,8 +226,8 @@ document.addEventListener("click",async e=>{
    if(champ&&champ.value.trim()!==""){k=Math.round(+champ.value.replace(/\s/g,"").replace(",","."));if(!Number.isFinite(k)||k<0||k>9999999){toast("Compteur illisible.");champ.focus();return}}
    if(k!=null&&q==="retour"&&t.kmDep!=null&&k<t.kmDep){toast(`Le compteur au retour doit être au moins celui du départ (${nb(t.kmDep)} km).`,4500);champ.focus();return}
    if(k!=null&&q==="depart"&&t.kmRet!=null&&k>t.kmRet){toast(`Le compteur au départ dépasse celui du retour (${nb(t.kmRet)} km).`,4500);champ.focus();return}
-   // Plus bas que le dernier relevé du camion : accepté après confirmation (le relevé précédent était peut-être faux).
-   if(k!=null&&q==="depart"&&t.compteur!=null&&k<t.compteur&&S.confCpt!==t.id+":"+k){S.confCpt=t.id+":"+k;toast(`Plus bas que le dernier relevé de ce camion (${nb(t.compteur)} km). Touchez encore pour confirmer.`,5000);return}
+   // Plus bas que le dernier relevé du véhicule : accepté après confirmation (le relevé précédent était peut-être faux).
+   if(k!=null&&q==="depart"&&t.compteur!=null&&k<t.compteur&&S.confCpt!==t.id+":"+k){S.confCpt=t.id+":"+k;toast(`Plus bas que le dernier relevé de ce véhicule (${nb(t.compteur)} km). Touchez encore pour confirmer.`,5000);return}
    S.confCpt=null;if(q==="depart")S.corrDep=null;
    const deja=q==="depart"?t.parti:t.rentre,le=efface?null:(deja||new Date().toISOString());pointer(t,q,le,efface?null:k);
    toast(efface?(q==="retour"?"Retour annulé":"Départ annulé"):deja?"Compteur noté":q==="retour"?`Retour au dépôt noté à ${heureDe(le)}`:`Départ noté à ${heureDe(le)}`);render();break}
