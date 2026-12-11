@@ -355,8 +355,13 @@ if(typeof document!=="undefined")(()=>{let box=null,cible=null,liste=[],minuteur
 })();
 /* ---------- photo ou PDF → fiches (bureau et appli chauffeur) ---------- */
 /** Lit un fichier (photo ou PDF) et renvoie les fiches trouvées. maj(etape, avancement 0..1) suit la progression. */
+/* PDF reconnu à son contenu (« %PDF ») : sur Android, le sélecteur de fichiers donne parfois un type vide
+   ou générique et un nom sans extension. */
+async function estPdf(f,nom){if(/pdf$/i.test(f.type||"")||/\.pdf$/i.test(nom||""))return true;
+ if(/^image\//i.test(f.type||""))return false;
+ try{const b=new Uint8Array(await f.slice(0,1024).arrayBuffer());return new TextDecoder("latin1").decode(b).includes("%PDF")}catch(_){return false}}
 async function lireDocument(f,nom,maj){let pages=[];
- if(/pdf$/i.test(f.type)||/\.pdf$/i.test(nom)){maj("Lecture du PDF",.1);pages=(await textePdf(await f.arrayBuffer(),m=>{const x=/page (\d+)\/(\d+)/.exec(m);maj("Lecture du PDF, "+m,x?.1+.6*(+x[1]-1)/+x[2]:null)})).pages}
+ if(await estPdf(f,nom)){maj("Lecture du PDF",.1);pages=(await textePdf(await f.arrayBuffer(),m=>{const x=/page (\d+)\/(\d+)/.exec(m);maj("Lecture du PDF, "+m,x?.1+.6*(+x[1]-1)/+x[2]:null)})).pages}
  else if(/heic|heif/i.test(f.type)||/\.hei[cf]$/i.test(nom))throw new Error("format HEIC : réglez l'appareil photo en « Le plus compatible » (JPEG)");
  else{let best=null;const rot=[0,90,270,180];
   for(const [j,r] of rot.entries()){const base=j/rot.length*.7;maj(r?"Lecture de la photo (tournée de "+r+"°)":"Lecture de la photo",base);

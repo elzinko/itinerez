@@ -25,11 +25,11 @@ document.addEventListener("change",async e=>{if(e.target.id!=="chImport"||!e.tar
  const maj=(etape,av)=>{if(!S.creation)return;if(etape)S.creation.etape=etape;if(av!=null)S.creation.av=av;render()};
  S.creation={etape:"Préparation de la lecture",av:0};render();
  try{verrouEcran=await navigator.wakeLock?.request("screen")}catch(_){}
- try{const lus=[];
+ try{const lus=[];let motif="";
   for(const [i,f] of files.entries()){
    try{lus.push(...await lireDocument(f,f.name||"",(et,x)=>maj(et?`Document ${i+1} sur ${files.length} : ${et}`:null,x!=null?(i+x)/files.length*.7:null)))}
-   catch(x){toast(`Document ${i+1} illisible : ${x.message}`,4000)}}
-  if(!lus.length)throw new Error("Aucune fiche lue. Reprenez les photos bien à plat, avec de la lumière.");
+   catch(x){motif=x.message||String(x);console.warn(x);toast(`Document ${i+1} illisible : ${motif}`,4000)}}
+  if(!lus.length)throw new Error("Aucune fiche lue. Reprenez les photos bien à plat, avec de la lumière."+(motif?` (${motif})`:""));
   /* Champs du type lus sur les fiches (matériel à livrer ou reprendre…), sauf ceux que l'équipe remplit sur place. */
   /* Type choisi, sinon deviné fiche par fiche d'après son texte. */
   const choisi=typeImport(),tys=(TYPES||[]).filter(y=>!y.archive);
