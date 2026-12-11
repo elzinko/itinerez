@@ -120,3 +120,4 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .stepcard .mat.ch .matl .mat-q{grid-column:1;grid-row:1}.stepcard .mat.ch .matl .mat-lib{grid-column:2;grid-row:1}
 .stepcard .mat.ch .matl .mat-n{grid-column:1/4;grid-row:2}
 .stepcard .mat.ch .matl [data-mc=del]{grid-column:3;grid-row:1}
+.paie-modes{display:flex;flex-wrap:wrap;gap:6px}.paie-modes .btn{flex:1 1 auto}
