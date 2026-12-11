@@ -246,11 +246,12 @@ async function viderPhotos(){if(envoiPhotos||!S.jeton||!sb)return;envoiPhotos=tr
    LS.set("ch-photos",JSON.stringify(filePhotos().filter(y=>!(y.t===x.t&&y.a===x.a&&y.le===x.le))))}}
  finally{envoiPhotos=false;render()}}
 document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.charge;if(k==null)return;const t=CT();if(!t)return;cocherCharge(t,k,e.target.checked)});
-document.addEventListener("change",async e=>{if((e.target.id!=="photoPreuve"&&e.target.id!=="photoDoc")||!e.target.files.length)return;const t=CT();if(!t)return;
+document.addEventListener("change",async e=>{if((e.target.id!=="photoPreuve"&&e.target.id!=="photoDoc"&&e.target.id!=="photoAttest")||!e.target.files.length)return;const t=CT();if(!t)return;
+ const ch=e.target.dataset.champ;
  const file=e.target.files[0],id=e.target.dataset.id;e.target.value="";const le=new Date().toISOString();
  try{const img=await reduirePhoto(file,le);const f=filePhotos().filter(x=>!(x.t===t.id&&x.a===id));f.push({t:t.id,a:id,img,le});
   try{localStorage.setItem("ch-photos",JSON.stringify(f))}catch(_){toast("Mémoire du téléphone pleine : reconnectez-vous pour envoyer les photos en attente.",5000);return}
-  t.preuves={...(t.preuves||{}),[id]:le};Suivi.evenement("photo_preuve");toast(navigator.onLine?"Photo enregistrée":"Photo gardée sur le téléphone : envoi au retour du réseau");render();viderPhotos()}
+  t.preuves={...(t.preuves||{}),[id]:le};Suivi.evenement("photo_preuve");if(ch){const f=G(id.split("#")[0]);if(f)sauverDonnees(t,f,{[ch]:true})}toast(navigator.onLine?"Photo enregistrée":"Photo gardée sur le téléphone : envoi au retour du réseau");render();viderPhotos()}
  catch(err){toast(err.message,4000)}});
 function dock(){const t=CT(),id=seq(t)[t.i],s=t.st[id];
  return `<div class="dock"><div class="dock-in">
@@ -476,7 +477,7 @@ document.addEventListener("change",async e=>{if(e.target.id!=="photoCheque"||!e.
 const I_EUR=sv('<path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10h9M4 14h9"/>'),I_BOX=sv('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'),
  I_LISTE=sv('<path d="M9 4h6v3H9z"/><path d="M8 5H6v15h12V5h-2"/><path d="M9 12h6M9 16h4"/>'),I_SAUT=sv('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>');
 function partsArret(t,f){const cs=f.isDech?[]:champsDe(f.type_id||t.type),sx=(t.saisies||{})[f.id]||{},d={...(f.donnees||{}),...sx},prevu=f.donnees||{};
- const aFaire=cs.filter(champAFaire),mat=aFaire.filter(c=>c.type==="materiel"),autres=aFaire.filter(c=>c.type!=="materiel"),P=paiementDe(autres);
+ const aFaire=cs.filter(champAFaire).filter(c=>siPrevu(c,f)),mat=aFaire.filter(c=>c.type==="materiel"),autres=aFaire.filter(c=>c.type!=="materiel"),P=paiementDe(autres);
  /* Règlement : le mode, le montant (ou les montants), le numéro du chèque et l'attestation signée. */
  const regl=P?autres.filter(c=>P.liste.includes(c)||c===P.montant||(c.type==="nombre"&&/€|eur/i.test(c.unite||""))||(c.type==="case"&&/attest|sign|re[çc]u/i.test(c.libelle))):[];
  const reste=autres.filter(c=>!regl.includes(c));
@@ -515,8 +516,18 @@ function fenetreArret(t,f,A){
  const m=S.fen&&S.fen.id===f.id?S.fen.m:"";if(!m)return"";const {sx,d,prevu,P}=A;
  const tit={mat:[I_BOX,"Matériel"],regl:[I_EUR,"Règlement"],reste:[I_LISTE,"À remplir"]}[m];if(!tit)return"";
  const corps=m==="mat"?A.mat.map(c=>saisieMatCh(c,prevu[c.id],sx[c.id])).join("")
-  :m==="regl"?blocPaiement(t,f,P,d)+A.regl.filter(c=>!P.liste.includes(c)&&!(c===P.montant&&!P.multi)).map(c=>saisieChamp(c,d[c.id],"cx-")).join("")
-  :A.reste.map(c=>saisieChamp(c,d[c.id],"cx-")).join("");
+  :m==="regl"?blocPaiement(t,f,P,d)+A.regl.filter(c=>!P.liste.includes(c)&&!(c===P.montant&&!P.multi)).map(c=>champCh(t,f,c,d)).join("")
+  :A.reste.map(c=>champCh(t,f,c,d)).join("");
  return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in fen"><h3>${tit[0]} ${tit[1]}</h3>
   <div class="champs-saisie">${corps}</div>
   <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="fen" data-m="">Fermer</button><button class="btn pri" data-act="saveFen" data-id="${esc(f.id)}">${I.check}Enregistrer</button></div></div></div>`}
+
+/* Champ montré seulement si le matériel prévu contient un article (ex. l'attestation : composteurs seulement). Réglé dans le type. */
+function siPrevu(c,f){if(!c.si)return true;const m=String(c.si).toLowerCase();
+ return champsDe(f.type_id).filter(x=>x.type==="materiel").some(x=>lignesMat((f.donnees||{})[x.id]).some(l=>(l.a||"").toLowerCase().includes(m)))}
+/* Case à prouver par une photo (ex. attestation signée) : la photo coche la case. */
+function champCh(t,f,c,d){if(!(c.type==="case"&&c.photo))return saisieChamp(c,d[c.id],"cx-");const k=f.id+"#"+c.id,le=(t.preuves||{})[k];
+ return `<div class="f"><span>${esc(c.libelle)}</span><input type="checkbox" id="cx-${esc(c.id)}" hidden ${d[c.id]?"checked":""}>
+ <label class="btn ${le||d[c.id]?"":"pri"}" for="photoAttest" style="align-self:flex-start">${I.cam}${le?"Reprendre la photo":"Prendre en photo"}</label>
+ <input type="file" id="photoAttest" accept="image/*" capture="environment" hidden data-id="${esc(k)}" data-champ="${esc(c.id)}">
+ ${le?`<p class="small muted" style="margin:0">✓ Photo prise le ${new Date(le).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</p>`:""}</div>`}
