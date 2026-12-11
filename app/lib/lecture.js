@@ -287,6 +287,17 @@ if(typeof document!=="undefined")(()=>{let box=null,cible=null,liste=[],minuteur
  document.addEventListener("mousedown",e=>{const li=e.target.closest&&e.target.closest(".adr-sug li");if(li){e.preventDefault();choisir(liste[+li.dataset.i]);return}if(box&&e.target!==cible)fermer()});
  addEventListener("scroll",()=>{if(box&&cible&&document.body.contains(cible))montrer();else fermer()},true);
 })();
+/* ---------- photo ou PDF → fiches (bureau et appli chauffeur) ---------- */
+/** Lit un fichier (photo ou PDF) et renvoie les fiches trouvées. maj(etape, avancement 0..1) suit la progression. */
+async function lireDocument(f,nom,maj){let pages=[];
+ if(/pdf$/i.test(f.type)||/\.pdf$/i.test(nom)){maj("Lecture du PDF",.1);pages=(await textePdf(await f.arrayBuffer(),m=>{const x=/page (\d+)\/(\d+)/.exec(m);maj("Lecture du PDF, "+m,x?.1+.6*(+x[1]-1)/+x[2]:null)})).pages}
+ else if(/heic|heif/i.test(f.type)||/\.hei[cf]$/i.test(nom))throw new Error("format HEIC : réglez l'appareil photo en « Le plus compatible » (JPEG)");
+ else{let best=null;const rot=[0,90,270,180];
+  for(const [j,r] of rot.entries()){const base=j/rot.length*.7;maj(r?"Lecture de la photo (tournée de "+r+"°)":"Lecture de la photo",base);
+   const {texte,conf}=await ocrDetail(await imagePourOcr(f,r),m=>maj(/pr[ée]paration/i.test(m)?"Préparation de la lecture (première fois)":null),x=>maj(null,base+x*.7/rot.length));
+   const fi=ficheDepuisTexte(texte),note=conf+15*[fi.tel,fi.adr,fi.cp,fi.nom].filter(Boolean).length;if(!best||note>best.note)best={texte,note};if(fi.adr&&fi.tel&&conf>=65)break}
+  pages=[best.texte]}
+ return pages.filter(t=>t&&t.trim().length>10).map(t=>({...(typeof blank==="function"?blank():{}),...ficheDepuisTexte(t),_texte:t}))}
 const requeteAdresse=p=>[p.adr,[p.cp,p.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
 if(typeof module!=="undefined")module.exports={ficheDepuisTexte,champsDepuisTexte,colonneDevinee,lignesVersFiches,normTel,cleTel};

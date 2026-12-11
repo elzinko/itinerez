@@ -112,6 +112,17 @@
       const db = lire(); if (!db.sessions.find((x) => x.j === p_jeton)) throw new Error("Session expirée");
       const t = db.tournees.find((x) => x.id === p_tournee); t.remarque = String(p_texte || "").trim().slice(0, 2000); ecrire(db); return t.remarque;
     },
+    // Phase de test : tournée du jour créée par le chauffeur (comme 0016_chauffeur_import.sql).
+    chauffeur_reglages({ p_jeton }) { const db = lire(); if (!db.sessions.find((x) => x.j === p_jeton)) throw new Error("Session expirée"); return { import: !!db.entreprises[0].chauffeur_import }; },
+    chauffeur_creer_tournee({ p_jeton, p_fiches, p_trace, p_depart }) {
+      const db = lire(), s = db.sessions.find((x) => x.j === p_jeton); if (!s) throw new Error("Session expirée");
+      if (!db.entreprises[0].chauffeur_import) throw new Error("La création de tournée par le chauffeur n'est pas ouverte.");
+      const ids = p_fiches.map((f) => { const t = String(f.tel || "").replace(/\D/g, ""), ex = t && db.fiches.find((x) => String(x.tel || "").replace(/\D/g, "") === t);
+        if (ex) return ex.id; const id = "f-" + Math.random().toString(36).slice(2); db.fiches.push({ id, entreprise_id: "e-1", prenom: "", email: "", infos: "", notes: "", cp: "", ville: "", ...f, cree: new Date().toISOString() }); return id; });
+      const id = "t-" + Math.random().toString(36).slice(2);
+      db.tournees.push({ id, entreprise_id: "e-1", date: new Date().toISOString().slice(0, 10), chauffeur_id: s.c, camion_id: null, equipiers: [], arrets: ids, envoyee: true, statuts: {}, etape: 0, trace: p_trace || [], depart: p_depart || "" });
+      ecrire(db); return id;
+    },
     chauffeur_marquer({ p_jeton, p_tournee, p_arret, p_valeur, p_etape, p_motif }) {
       const db = lire(), t = db.tournees.find((x) => x.id === p_tournee); t.statuts = t.statuts || {}; t.motifs = t.motifs || {};
       if (p_arret) { if (p_valeur) t.statuts[p_arret] = p_valeur; else delete t.statuts[p_arret]; if (p_valeur === "saute" && p_motif) t.motifs[p_arret] = p_motif; else delete t.motifs[p_arret]; }

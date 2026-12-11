@@ -44,7 +44,7 @@
       ]
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!demande\\.html).*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",
@@ -61,6 +61,27 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(self), geolocation=(self)"
+        }
+      ]
+    },
+    {
+      "source": "/demande.html",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), geolocation=(self)"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors *"
         }
       ]
     }

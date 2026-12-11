@@ -33,6 +33,7 @@ function home(){
  const mine=TOURS.filter(t=>t.ch===S.me&&t.envoyee).sort((a,b)=>a.date.localeCompare(b.date));
  const todo=mine.filter(t=>statut(t)[0]!=="Terminée"),done=mine.filter(t=>statut(t)[0]==="Terminée");
  return `<h2>Mes tournées</h2>
+ ${typeof blocCreation==="function"?blocCreation():""}
  ${todo.length?`<ul class="flist">${todo.map(t=>`<li>${card(t)}</li>`).join("")}</ul>`:`<div class="empty">Aucune tournée à faire.</div>`}
  ${done.length?`<button class="btn full" data-act="past">${I.clock}Tournées passées (${done.length})</button>`:""}`}
 function pastView(){const done=TOURS.filter(t=>t.ch===S.me&&t.envoyee&&statut(t)[0]==="Terminée").sort((a,b)=>b.date.localeCompare(a.date));
@@ -173,7 +174,7 @@ function appliquer(d){
   const a=anc.get(x.id),st={...(x.statuts||{}),...attente(x.id)};
   return{id:x.id,nom:"",type:x.type||"",depart:x.depart||"",preuves:{...(x.preuves||{}),...photosEnvoyees(x.id)},pointe:"parti_le" in x,parti:x.parti_le||null,rentre:x.rentre_le||null,kmDep:x.km_depart??null,kmRet:x.km_retour??null,remarque:x.remarque||"",saisies:{...(x.saisies||{})},compteur:x.camion&&x.camion.compteur||null,motifs:{...(x.motifs||{}),...motifsEnAttente(x.id)},...pointagesEnAttente(x.id),date:x.date,ch:d.chauffeur.id,cam:cam?cam.id:"",eq,dech:x.dech?x.dech.id:"",ids:x.arrets.map(a=>a.id),envoyee:true,prog:"",st,i:a?a.i:(x.etape||0),trace:x.trace}});
  F=[...fm.values()];fileDonnees().forEach(x=>{const t=TOURS.find(y=>y.id===x.t);if(t)t.saisies[x.f]=sansVide({...(t.saisies[x.f]||{}),...x.d})});DECH=[...dm.values()];if(S.tour&&!CT())S.tour=null}
-async function charger(){if(!S.jeton||!sb)return;
+async function charger(){if(!S.jeton||!sb)return;if(typeof chargerReglages==="function")chargerReglages();
  const {data,error}=await sb.rpc("chauffeur_tournees",{p_jeton:S.jeton});
  if(error){if(/Session expirée/.test(error.message)||error.code==="28000"){deconnecter();toast("Session expirée, reconnectez-vous.")}else toast(navigator.onLine?error.message:"Hors connexion : affichage de la dernière version.");
   const c=LS.get("ch-cache");if(c&&!S.me)try{appliquer(JSON.parse(c))}catch(e){}}
@@ -189,6 +190,7 @@ let envoi=false;
 async function vider(){if(envoi||!S.jeton)return;envoi=true;try{let f=fileAttente();
  while(f.length){const x=f[0];const {error}=await sb.rpc("chauffeur_marquer",{p_jeton:S.jeton,p_tournee:x.t,p_arret:x.a||null,p_valeur:x.v||"",p_etape:x.e??null,...(x.v==="saute"?{p_motif:x.m||null}:{})});
   if(error){if(!navigator.onLine||/fetch|network/i.test(error.message))break;console.warn(error)}
+  else if(x.v==="ok")try{sb.functions.invoke("courriels",{body:{}}).then(()=>{},()=>{})}catch(_){}  // client venu d'une demande en ligne : mail « intervention faite »
   f=fileAttente().slice(1);LS.set("ch-file",JSON.stringify(f))}}finally{envoi=false}}
 function pousser(x){const f=fileAttente();if(x.a==null){const k=f.findIndex(y=>y.t===x.t&&y.a==null);if(k>=0)f.splice(k,1)}f.push(x);LS.set("ch-file",JSON.stringify(f));vider()}
 let etapeT=null;const noterEtape=t=>{clearTimeout(etapeT);etapeT=setTimeout(()=>pousser({t:t.id,e:t.i}),800)};

@@ -30,7 +30,7 @@ const COULEURS=["#2f6fdf","#1f9d6b","#e0832f","#c2410c","#8b5cf6","#db2777","#08
 const typesActifs=keep=>TYPES.filter(y=>!y.archive||y.id===keep);
 const optionsTypes=(cur,vide="Aucun")=>`<option value="">${vide}</option>${typesActifs(cur).map(y=>`<option value="${y.id}" ${y.id===cur?"selected":""}>${esc(y.nom)}${y.archive?" (archivé)":""}</option>`).join("")}`;
 function typesVue(){const act=TYPES.filter(y=>!y.archive),arc=TYPES.filter(y=>y.archive);
- const usage=y=>{const nf=F.filter(f=>f.type_id===y.id).length,nc=(y.champs||[]).length;return [`${y.duree} min sur place`,`${nc} champ${nc>1?"s":""}`,`${nf} fiche${nf>1?"s":""}`].join(" · ")};
+ const usage=y=>{const nf=F.filter(f=>f.type_id===y.id).length,nc=(y.champs||[]).length;return [`${y.duree} min sur place`,`${nc} champ${nc>1?"s":""}`,`${nf} client${nf>1?"s":""}`,y.en_ligne?"en ligne":""].filter(Boolean).join(" · ")};
  const ligne=y=>`<li><button class="tyl" data-type="${y.id}">${typeChip(y.id,true)}<span class="grow"><b>${esc(y.nom)}</b>${y.descr?`<br><span class="small muted">${esc(y.descr)}</span>`:""}</span><span class="small muted nw">${usage(y)}</span></button></li>`;
  return `<div class="head"><div><h2>Types d'intervention</h2><p class="lead small">Chaque fiche et chaque tournée peut avoir un type, avec ses propres champs. La durée sur place sert à estimer les heures de passage.</p></div>
  <button class="btn pri" data-act="newType" ${BASE_0012?"":"disabled"}>${I.plus}Nouveau type</button></div>
@@ -43,6 +43,7 @@ function typePanel(){const y=S.form,neu=!TY(y.id),nf=F.filter(f=>f.type_id===y.i
  <div class="pb"><div class="card"><label class="f">Nom<input type="text" id="y-nom" value="${esc(y.nom)}" placeholder="ex. Collecte, Livraison, Enlèvement"></label>
   <label class="f">Description<input type="text" id="y-descr" value="${esc(y.descr)}" placeholder="facultatif"></label>
   <label class="f">Durée sur place à chaque arrêt (minutes)<input type="number" id="y-duree" min="0" max="600" step="1" inputmode="numeric" value="${esc(y.duree)}"></label>
+  <label class="f ck"><input type="checkbox" id="y-enligne" ${y.en_ligne?"checked":""}> Proposé dans le formulaire de demande en ligne</label>
   <div class="f"><span>Couleur</span><div class="coul">${COULEURS.map(c=>`<button type="button" data-act="yCoul" data-c="${c}" style="--c:${c}" aria-label="Couleur ${c}" aria-pressed="${y.couleur===c}"></button>`).join("")}<input type="color" id="y-couleur" value="${esc(y.couleur)}" aria-label="Autre couleur"></div></div></div>
   ${editeurChamps(y.champs||[])}
   ${neu?"":`<p class="small muted">Utilisé par ${nf} fiche${nf>1?"s":""} et ${nt} tournée${nt>1?"s":""}.${y.archive?" Archivé : il n'est plus proposé.":""}</p>`}</div>
@@ -57,13 +58,14 @@ function editeurChamps(cs){const opt=(l,v)=>l.map(([k,t])=>`<option value="${k}"
   ${c.type==="nombre"?`<div class="grid2"><label class="f">Unité<input type="text" id="yc-unite-${k}" value="${esc(c.unite||"")}" placeholder="ex. m³, €, kg"></label>
   <label class="f">Catégorie de la fiche de synthèse<input type="text" id="yc-cat-${k}" value="${esc(c.categorie||"")}" placeholder="ex. Incinérables, Gravats" list="cats-synth"></label></div>`:""}
   <div class="between"><label class="f">Qui<select id="yc-qui-${k}">${opt(QUI_CHAMP,c.qui||"bureau")}</select></label>
+  ${(c.qui||"bureau")!=="remplit"?`<label class="f ck" style="align-self:flex-end" title="Le client répond à ce champ dans le formulaire de demande en ligne"><input type="checkbox" id="yc-dem-${k}" ${c.demande?"checked":""}> Demandé au client</label>`:""}
   <span class="row" style="gap:2px;flex-wrap:nowrap;align-self:flex-end"><button class="btn ghost sm" data-act="ycMv" data-k="${k}" data-n="-1" aria-label="Monter" ${k?"":"disabled"}>▲</button><button class="btn ghost sm" data-act="ycMv" data-k="${k}" data-n="1" aria-label="Descendre" ${k<cs.length-1?"":"disabled"}>▼</button><button class="btn ghost sm danger" data-act="ycDel" data-k="${k}" aria-label="Retirer ce champ">${I.trash}</button></span></div>
   <details class="small"><summary>Lecture des photos</summary><label class="f">Autres intitulés sur les documents, séparés par des virgules<input type="text" id="yc-alias-${k}" value="${esc(c.alias||"")}" placeholder="ex. Vol., Volume"></label></details></li>`).join("")}</ol>`:`<p class="small">Aucun champ particulier.</p>`}</div>`}
 const listeOptions=s=>[...new Set(String(s||"").split(/[,;\n]/).map(x=>x.trim()).filter(Boolean))];
 function lireChampsType(){const cs=S.form.champs||[];cs.forEach((c,k)=>{const v=id=>$(`#yc-${id}-${k}`);if(!v("lib"))return;
-  c.libelle=v("lib").value.trim();c.type=v("type").value;c.qui=v("qui").value;c.alias=v("alias").value.trim();
+  c.libelle=v("lib").value.trim();c.type=v("type").value;c.qui=v("qui").value;c.alias=v("alias").value.trim();if(v("dem"))c.demande=v("dem").checked;else delete c.demande;
   if(v("opt"))c.options=listeOptions(v("opt").value);if(v("unite"))c.unite=v("unite").value.trim();if(v("cat"))c.categorie=v("cat").value.trim()});return cs}
-function lireType(){lireChampsType();const y=S.form;y.nom=$("#y-nom").value.trim();y.descr=$("#y-descr").value.trim();y.duree=Math.max(0,Math.min(600,Math.round(+$("#y-duree").value||0)));y.couleur=$("#y-couleur").value||y.couleur}
+function lireType(){lireChampsType();const y=S.form;y.nom=$("#y-nom").value.trim();y.descr=$("#y-descr").value.trim();y.duree=Math.max(0,Math.min(600,Math.round(+$("#y-duree").value||0)));y.couleur=$("#y-couleur").value||y.couleur;if($("#y-enligne"))y.en_ligne=$("#y-enligne").checked}
 async function enregistrerType(y,msg){await enr(async()=>{await sauver("types_intervention",y);const ex=TY(y.id);if(ex)Object.assign(ex,y);else TYPES.push({...y});S.panel=null},msg)}
 async function actionActivites(a,el){
  if(await actionModeles(a,el))return true;

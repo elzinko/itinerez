@@ -6,10 +6,10 @@ const CONFIG={
  supabaseCle:"sb_publishable_rjT-XMGprEeL0Ir4goMNvw_krDLdQnw",
  // Moteur de routage Valhalla (OpenStreetMap, sans clé). Laisser vide : serveur public FOSSGIS.
  routage:"",
- prix:"9,90 €",
+ prix:"X €",  // prix affiché en attendant le tarif définitif
  essaiJours:14,
  // Paiement : prestataire interchangeable, voir lib/facturation.js. Vide : pas de paiement en ligne.
- // Stripe : lienAbonnement = Payment Link de l'abonnement à 9,90 €/mois, lienGestion = lien du portail client.
+ // Stripe : lienAbonnement = Payment Link de l'abonnement mensuel, lienGestion = lien du portail client.
  paiement:{fournisseur:"stripe",lienAbonnement:"",lienGestion:""},
  // Mesure d'audience et erreurs (PostHog UE), chargée seulement après accord (lib/suivi.js).
  // La clé de projet PostHog est publique par nature (elle ne permet que d'envoyer des événements).

@@ -239,4 +239,77 @@ select set_config('test.uid', '00000000-0000-0000-0000-00000000000b', false);
 select (select count(*) from types_intervention) = 0 and (select count(*) from preuves) = 0 as ok_types_isoles \gset
 \if :ok_types_isoles \else \echo 'ÉCHEC isolement des types et photos' \quit \endif
 reset role;
+
+-- ---------------------------------------------------------------- demandes en ligne (0015)
+update types_intervention set en_ligne = true, champs = champs || '[{"id":"objets","libelle":"Objets","type":"texte","qui":"voit","demande":true},{"id":"secret","libelle":"Prix","type":"texte","qui":"bureau"}]' where id = :'ty';
+set role anon;
+select demande_formulaire('inconnu') is null as ok_ferme \gset
+\if :ok_ferme \else \echo 'ÉCHEC formulaire fermé visible' \quit \endif
+reset role;
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-00000000000b', false);
+select essai(format('select demandes_ouvrir(%L)', :'ea')) <> 'ok' as ok_ouvrir_refus \gset
+\if :ok_ouvrir_refus \else \echo 'ÉCHEC : B ouvre le formulaire de A' \quit \endif
+select set_config('test.uid', '00000000-0000-0000-0000-00000000000a', false);
+select demandes_ouvrir(:'ea') as lien \gset
+update entreprises set contact_tel = '01 02 03 04 05' where id = :'ea';
+reset role;
+set role anon;
+select jsonb_array_length(demande_formulaire(:'lien')->'types') = 1
+   and demande_formulaire(:'lien')->'types'->0->'champs' = '[{"id":"objets","libelle":"Objets","type":"texte","qui":"voit","demande":true}]'::jsonb as ok_form \gset
+\if :ok_form \else \echo 'ÉCHEC formulaire public (types, champs demandés seulement)' \quit \endif
+select essai(format('select demande_envoyer(%L, %L)', :'lien', '{"nom":"Durand","adr":"1 rue X","email":"a@b.fr"}')) <> 'ok' as ok_consent \gset
+\if :ok_consent \else \echo 'ÉCHEC demande sans consentement acceptée' \quit \endif
+select demande_envoyer(:'lien', jsonb_build_object('nom','Durand','prenom','Léa','adr','1 rue X','cp','77000','ville','Melun','email','lea@exemple.fr',
+  'type_id', :'ty', 'consentement', true, 'details', 'Un canapé', 'donnees', '{"objets":"canapé","secret":"pirate","fait":3}'::jsonb)) as suivi \gset
+select essai('select * from demandes') <> 'ok' as ok_anon_table \gset
+\if :ok_anon_table \else \echo 'ÉCHEC : table demandes lisible sans compte' \quit \endif
+select demande_suivi(:'suivi')->>'statut' = 'nouvelle' and demande_suivi(left(:'suivi', 10)) is null as ok_suivi \gset
+\if :ok_suivi \else \echo 'ÉCHEC suivi' \quit \endif
+reset role;
+select d.donnees = '{"objets":"canapé"}'::jsonb and (select count(*) from courriels c where c.demande_id = d.id and c.motif = 'confirmation') = 1 as ok_depot
+  from demandes d where d.suivi = :'suivi' \gset
+\if :ok_depot \else \echo 'ÉCHEC demande enregistrée (champs filtrés, mail de confirmation)' \quit \endif
+select id as dem from demandes where suivi = :'suivi' \gset
+-- Acceptée par le bureau : la fiche est mise dans la tournée envoyée, le créneau est annoncé.
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-00000000000a', false);
+insert into fiches (entreprise_id, nom, adr, email) values (:'ea', 'Durand', '1 rue X', 'lea@exemple.fr') returning id as fd \gset
+update demandes set statut = 'acceptee', fiche_id = :'fd' where id = :'dem';
+update tournees set arrets = arrets || :'fd'::uuid, envoyee = true where id = :'t1';
+select prevenir_passages(:'t1', jsonb_build_object(:'fd', 600)) = 1 as ok_prev \gset
+\if :ok_prev \else \echo 'ÉCHEC prevenir_passages' \quit \endif
+select prevenir_passages(:'t1', jsonb_build_object(:'fd', 600)) as bis \gset
+select (select count(*) from courriels where demande_id = :'dem' and motif = 'passage') = 1 as ok_un_mail,
+       (select sujet from courriels where demande_id = :'dem' and motif = 'passage') as sujet \gset
+\if :ok_un_mail \else \echo 'ÉCHEC mail de passage en double' \quit \endif
+\echo :sujet
+reset role;
+set role anon;
+select demande_suivi(:'suivi')->>'passage_debut' = '570' and demande_suivi(:'suivi')->>'passage_fin' = '660' as ok_creneau \gset
+\if :ok_creneau \else \echo 'ÉCHEC créneau annoncé' \quit \endif
+select chauffeur_marquer(:'jeton', :'t1', :'fd', 'ok') is not null as m \gset
+select demande_suivi(:'suivi')->>'statut' = 'faite' as ok_faite \gset
+\if :ok_faite \else \echo 'ÉCHEC demande faite après passage du chauffeur' \quit \endif
+select essai(format('select demande_annuler(%L)', :'suivi')) <> 'ok' as ok_annul_refus \gset
+\if :ok_annul_refus \else \echo 'ÉCHEC annulation après intervention' \quit \endif
+reset role;
+select count(*) = 3 as ok_mails from courriels where demande_id = :'dem' \gset
+\if :ok_mails \else \echo 'ÉCHEC nombre de mails (confirmation, passage, fait)' \quit \endif
+select texte from courriels where demande_id = :'dem' and motif = 'confirmation' \gset
+\echo :texte
+
+-- ---------------------------------------------------------------- tournée créée par le chauffeur (0016)
+set role anon;
+select chauffeur_reglages(:'jeton')->>'import' = 'false' as ok_ferme2 \gset
+\if :ok_ferme2 \else \echo 'ÉCHEC import chauffeur ouvert par défaut' \quit \endif
+select essai(format('select chauffeur_creer_tournee(%L, %L)', :'jeton', '[{"nom":"X"}]')) <> 'ok' as ok_refus_import \gset
+\if :ok_refus_import \else \echo 'ÉCHEC import chauffeur sans autorisation' \quit \endif
+reset role;
+update entreprises set chauffeur_import = true where id = :'ea';
+set role anon;
+select chauffeur_creer_tournee(:'jeton', '[{"nom":"Nouveau","adr":"5 rue Y","tel":"06 11 22 33 44","lat":48.4,"lon":2.8},{"nom":"Martin","tel":""}]'::jsonb, '[]', '07:45') as tc \gset
+reset role;
+select date = current_date and envoyee and depart = '07:45' and array_length(arrets, 1) = 2 as ok_tc from tournees where id = :'tc' \gset
+\if :ok_tc \else \echo 'ÉCHEC tournée créée par le chauffeur' \quit \endif
 \echo 'TOUS LES TESTS SQL PASSENT'

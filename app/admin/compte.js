@@ -50,6 +50,9 @@ function compte(){const e=COMPTE.entreprise,a=COMPTE.abonnement,st=Facturation.e
   <div class="infos" style="background:var(--surface2);border-radius:8px;padding:10px 12px"><span class="small muted">Code entreprise pour les chauffeurs</span><br><b class="mono" style="font-size:1.3rem">${esc(e.code)}</b></div>
   <p class="small">Appli chauffeur : <a href="${esc(lienChauffeur())}" target="_blank" rel="noopener">${esc(lienChauffeur())}</a></p>
   <div class="row"><button class="btn sm" data-act="copierLien">${I.copy}Copier le message pour un chauffeur</button></div></div>
+ <div class="card"><h3>Phase de test</h3>
+  <label class="f ck"><input type="checkbox" id="a-chimport" ${e.chauffeur_import?"checked":""}> Les chauffeurs créent eux-mêmes leur tournée du jour</label>
+  <p class="small muted">Dans l'appli chauffeur, un bouton « Créer ma tournée » lit leurs fiches papier (photos ou PDF) sur le téléphone, calcule l'ordre de passage et démarre la tournée. Les clients lus arrivent dans vos fiches. À couper quand le bureau prépare les tournées.</p></div>
  </div><div style="display:flex;flex-direction:column;gap:14px;min-width:0">
  <div class="card"><h3>Dépôt</h3><p class="small muted">Les tournées partent du dépôt et y reviennent.</p>
   ${fl("a-depot","Adresse ou nom du lieu",e.depot_adresse||"","text",'autocomplete="off" data-adr="" data-mixte data-lat="a-lat" data-lon="a-lon" placeholder="Tapez l\'adresse ou le nom de l\'entreprise, puis choisissez"')}
@@ -174,3 +177,5 @@ async function actionCompte(a,el){
  render();
  sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.replace("/connexion.html")});
 })();
+document.addEventListener("change",async e=>{if(e.target.id!=="a-chimport"||!COMPTE)return;if(lectureSeule()){e.target.checked=!e.target.checked;return}
+ const v=e.target.checked;await enr(()=>sauverEntreprise({chauffeur_import:v}),v?"Les chauffeurs peuvent créer leur tournée":"Création de tournée par les chauffeurs coupée")});
