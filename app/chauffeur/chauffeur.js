@@ -256,8 +256,9 @@ document.addEventListener("change",async e=>{if((e.target.id!=="photoPreuve"&&e.
 function dock(){const t=CT(),id=seq(t)[t.i],s=t.st[id];
  return `<div class="dock"><div class="dock-in">
  <button class="btn" data-act="prev" aria-label="Étape précédente" ${t.i===0?"disabled":""}>${I.prev}</button>
- <button class="btn n ${s==="saute"?"":"off"}" data-act="motif" data-q="saute" data-id="${id}">${I_SAUT}Pas allé</button>
- <button class="btn y ${s==="ok"?"":"off"}" data-act="mark" data-id="${id}" data-v="ok" data-adv="1">${I.check}Fait</button>
+ ${s?`<button class="btn pri large" data-act="ouvrir" data-id="${id}">${I_LISTE}Fiche du client</button>`
+  :`<button class="btn n off" data-act="motif" data-q="saute" data-id="${id}">${I_SAUT}Ne pas s'y rendre</button>
+ <button class="btn y" data-act="ouvrir" data-id="${id}">${I.nav}S'y rendre</button>`}
  <button class="btn" data-act="next" aria-label="Étape suivante" ${t.i===seq(t).length-1?"disabled":""}>${I.next}</button>
  </div></div>`}
 /* ---------- données ---------- */
@@ -351,11 +352,16 @@ document.addEventListener("click",async e=>{
   case "repars":{t.retours=retoursDe(t).map(r=>r.fin?r:{...r,fin:new Date().toISOString()});noterRetours(t);toast("Reprise de la tournée notée");render();break}
   case "motif":{const id=el.dataset.id;if(t.st[id]===el.dataset.q){t.st[id]&&delete t.st[id];delete t.motifs[id];pousser({t:t.id,a:id,v:"",e:t.i});render();break}
    S.motif={id,q:el.dataset.q,txt:""};render();setTimeout(()=>$("#motif")?.focus(),0);break}
+  case "ouvrir":S.ouvert=el.dataset.id;if(t.pointe&&!t.parti)pointer(t,"depart",new Date().toISOString());render();break;
+  case "fermerFiche":S.ouvert=null;S.fen=null;render();break;
+  case "finir":{const id=el.dataset.id;S.ouvert=null;S.fen=null;t.st[id]="ok";delete t.motifs[id];Suivi.evenement("arret_marque",{resultat:"ok"});
+   const nx=seq(t).findIndex((x,j)=>j>t.i&&!t.st[x]);if(nx>=0)t.i=nx;else if(t.i<seq(t).length-1)t.i++;
+   pousser({t:t.id,a:id,v:"ok",e:t.i});toast(nx>=0?"Fait. Client suivant":"Fait");render();scrollTo({top:0});break}
   case "motifNon":S.motif=null;render();break;
   case "motifOk":{const M=S.motif;if(!M)return;const id=M.id,f=G(id),m=($("#motif")?.value||"").trim();
    if(!m){toast("Indiquez la raison.");$("#motif")?.focus();return}
    if(f&&motifPhoto(f,t)&&!(t.preuves||{})[id+"#motif"]){M.txt=m;toast("Prenez la photo : elle est demandée pour ce type d'intervention.",4500);return}
-   S.motif=null;if(t.pointe&&!t.parti)pointer(t,"depart",new Date().toISOString());
+   S.motif=null;S.ouvert=null;S.fen=null;if(t.pointe&&!t.parti)pointer(t,"depart",new Date().toISOString());
    t.st[id]=M.q;t.motifs[id]=m;Suivi.evenement("arret_marque",{resultat:M.q});
    const nx=seq(t).findIndex((x,j)=>j>t.i&&!t.st[x]);if(nx>=0)t.i=nx;else if(t.i<seq(t).length-1)t.i++;
    pousser({t:t.id,a:id,v:M.q,e:t.i,m});toast(M.q==="saute"?"Pas allé, noté. Étape suivante":"Pas fait, noté. Étape suivante");render();scrollTo({top:0,behavior:"smooth"});break}
@@ -384,7 +390,6 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState!==
  const go=()=>{vider();viderPhotos();viderDonnees();viderPointages();charger()};
  if(Date.now()<choixFichierJusqua){const t0=Date.now(),att=setInterval(()=>{if(Date.now()>=choixFichierJusqua||Date.now()-t0>120000){clearInterval(att);if(!S.creation)go()}},500)}else go()});
 setInterval(()=>{if(document.visibilityState==="visible"&&S.jeton&&!CT())charger()},120000);
-render();if(S.jeton){vider().then(charger);viderPhotos();viderDonnees();viderPointages()}else S.charge=true;
 
 /* ---------- matériel sur place, version chauffeur ----------
    Juste le nécessaire : une ligne par article prévu (quantité faite, jamais plus que le prévu pour une livraison,
@@ -492,36 +497,44 @@ function partsArret(t,f){const cs=f.isDech?[]:champsDe(f.type_id||t.type),sx=(t.
  const regl=P?autres.filter(c=>P.liste.includes(c)||c===P.montant||(c.type==="nombre"&&/€|eur/i.test(c.unite||""))||(c.type==="case"&&/attest|sign|re[çc]u/i.test(c.libelle))):[];
  const reste=autres.filter(c=>!regl.includes(c));
  return {cs,sx,d,prevu,mat,regl,reste,P,vus:cs.filter(c=>c.qui==="voit"&&!vide(prevu[c.id])&&c.type!=="materiel")}}
-function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,reste,P}=A,p=passages(seq(t),t)[f.id],y=!f.isDech&&(TY(f.type_id)||TY(t.type));
- const fait=c=>c.type==="materiel"?estRealise(sx[c.id]):!vide(d[c.id]),preuve=!!(t.preuves||{})[f.id];
+function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,reste,P}=A;
  const prevuMat=mat.flatMap(c=>lignesMat(prevu[c.id]).filter(x=>x.a));
  const j=seq(t).indexOf(f.id),pr=j>0?G(seq(t)[j-1]):null,de=pr&&aPos(pr)?pr:DEPOT;
- const outil=(act,ic,lib,ok,extra="")=>`<button type="button" class="outil${ok?" ok":""}" data-act="${act}" ${extra}>${ic}<span>${lib}</span></button>`;
- const outils=[
-  f.tel?`<a class="outil" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}<span>Appeler</span></a>`:"",
-  `<a class="outil" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}<span>Itinéraire</span></a>`,
-  st!=="saute"&&mat.length?outil("fen",I_BOX,"Matériel",mat.every(fait),'data-m="mat"'):"",
-  st!=="saute"&&regl.length?outil("fen",I_EUR,"Règlement",!!(P&&!vide(d[P.mode.id])),'data-m="regl"'):"",
-  st!=="saute"&&reste.length?outil("fen",I_LISTE,"À remplir",reste.every(fait),'data-m="reste"'):"",
-  st!=="saute"&&S.base12&&!f.isDech?`<label class="outil${preuve?" ok":""}" for="photoPreuve">${I.cam}<span>Photo</span></label><input type="file" id="photoPreuve" accept="image/*" capture="environment" hidden data-id="${esc(f.id)}">`:"",
-  !f.isDech?outil("motif",I.x,"Pas fait",st==="ko",`data-q="ko" data-id="${esc(f.id)}"`):""].filter(Boolean);
+ /* Avant d'y aller : le strict minimum (quoi, où) et la carte entière. La fiche complète s'ouvre avec « S'y rendre ». */
  return `<div class="stepcard ${stCl(st)}${court?" plein":""}">
   <div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
   <div class="volet-corps">
   ${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}
-  ${st==="saute"?`<p class="small muted" style="margin:0">Vous n'y êtes pas allé${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}. Touchez « Fait » ou « Pas fait » si vous y passez finalement.</p>`:""}
-  ${p||(y&&!court)?`<span class="row small" style="gap:8px">${y&&!court?typeChip(y.id):""}${p?`<span class="muted">Arrivée vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:""}</span>`:""}
-  <p style="color:var(--ink);margin:0;font-weight:600">${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
-  ${f.infos?`<div class="infos"><b>${f.isDech?"Horaires et consignes":"Infos"}</b>${esc(f.infos)}</div>`:""}
-  ${prevuMat.length?`<div class="prevu">${["l","r"].map(k=>{const l=prevuMat.filter(x=>x.sens===k);return l.length?`<span><b>${k==="l"?"À livrer":"À reprendre"}</b> ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${esc(x.a)}`).join(", ")}</span>`:""}).join("")}</div>`:""}
-  ${A.vus.length?`<dl class="champs-ch">${A.vus.map(c=>`<div><dt>${esc(c.libelle)}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
+  ${st==="saute"||st==="ko"?`<p class="small" style="margin:0;color:var(--bad)"><b>${st==="saute"?"Pas allé":"Pas fait"}</b>${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}</p>`:""}
+  ${prevuMat.length?`<div class="prevu">${["l","r"].map(k=>{const l=prevuMat.filter(x=>x.sens===k);return l.length?`<span><b>${k==="l"?"Livrer":"Reprendre"}</b> ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${esc(x.a)}`).join(", ")}</span>`:""}).join("")}</div>`:""}
+  <p style="color:var(--ink);margin:0;font-weight:600">${I.pin||""}${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
   ${aPos(f)&&aPos(de)&&(t.parti||!t.pointe)?`<div class="map troncon">${mapSVG([f.id],{h:"t",cur:0,no:j+1,st:t.st,depuis:de,depuisNo:j})}</div>`:""}
   </div>
-  <div class="outils n${outils.length}">${outils.join("")}</div>
- </div>${fenetreArret(t,f,A)}`}
+ </div>${ficheClient(t,f,st,A)}${fenetreArret(t,f,A)}`}
+/* Fiche du client, plein écran, ouverte par « S'y rendre » : tout ce qu'il faut pour traiter l'arrêt, puis Fait / Pas fait. */
+function ficheClient(t,f,st,A){if(S.ouvert!==f.id)return"";const {sx,d,prevu,mat,regl,reste,P}=A;
+ const fait=c=>c.type==="materiel"?estRealise(sx[c.id]):!vide(d[c.id]),preuve=!!(t.preuves||{})[f.id];
+ const outil=(act,ic,lib,ok,extra="")=>`<button type="button" class="outil${ok?" ok":""}" data-act="${act}" ${extra}>${ic}<span>${lib}</span></button>`;
+ const outils=[
+  f.tel?`<a class="outil" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}<span>Appeler</span></a>`:"",
+  `<a class="outil" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}<span>Itinéraire</span></a>`,
+  mat.length?outil("fen",I_BOX,"Matériel",mat.every(fait),'data-m="mat"'):"",
+  regl.length?outil("fen",I_EUR,"Règlement",!!(P&&!vide(d[P.mode.id])),'data-m="regl"'):"",
+  reste.length?outil("fen",I_LISTE,"À remplir",reste.every(fait),'data-m="reste"'):"",
+  S.base12&&!f.isDech?`<label class="outil${preuve?" ok":""}" for="photoPreuve">${I.cam}<span>Photo</span></label><input type="file" id="photoPreuve" accept="image/*" capture="environment" hidden data-id="${esc(f.id)}">`:""].filter(Boolean);
+ return `<div class="plein-ecran" role="dialog" aria-modal="true">
+  <div class="pe-tete"><button class="btn ghost sm" data-act="fermerFiche" aria-label="Fermer">${I.x}</button><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:"<span></span>"}</div>
+  <div class="pe-corps">
+   <p style="margin:0;font-weight:600">${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
+   ${f.infos?`<div class="infos"><b>${f.isDech?"Horaires et consignes":"Infos"}</b>${esc(f.infos)}</div>`:""}
+   ${A.vus.length?`<dl class="champs-ch">${A.vus.map(c=>`<div><dt>${esc(c.libelle)}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
+   <div class="outils n${outils.length}">${outils.join("")}</div>
+  </div>
+  <div class="pe-pied"><button class="btn n${st==="ko"?"":" off"}" data-act="motif" data-q="ko" data-id="${esc(f.id)}">${I.x}Pas fait</button><button class="btn y" data-act="finir" data-id="${esc(f.id)}">${I.check}Fait</button></div>
+ </div>`}
 function fenetreArret(t,f,A){
  if(S.motif&&S.motif.id===f.id){const q=S.motif.q,photo=motifPhoto(f,t),k=f.id+"#motif",le=(t.preuves||{})[k];
-  return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${q==="saute"?I_SAUT:I.x} ${q==="saute"?"Pas allé":"Pas fait"}</h3>
+  return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${q==="saute"?I_SAUT:I.x} ${q==="saute"?"Ne pas s'y rendre":"Pas fait"}</h3>
   <p class="small muted" style="margin:0">${q==="saute"?"Vous n'y allez pas : l'arrêt sort du trajet du jour.":"Vous y êtes allé, mais l'intervention n'a pas pu se faire."}</p>
   <label class="f">Pourquoi ?<input type="text" id="motif" maxlength="300" value="${esc(S.motif.txt||"")}" list="motifs-l" placeholder="${q==="saute"?"ex. route barrée, plus le temps":"ex. client absent, accès fermé"}" autocomplete="off"></label>
   <datalist id="motifs-l">${(q==="saute"?["Route barrée","Plus le temps","Client a annulé","Véhicule en panne"]:["Client absent","Accès fermé","Bac introuvable","Matériel manquant","Refus du client"]).map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
@@ -549,3 +562,6 @@ function champCh(t,f,c,d){if(!(c.type==="case"&&c.photo))return saisieChamp(c,d[
 
 /* Photo exigée avec la raison d'un « pas fait » / « pas allé » : réglé par type dans l'admin (lu dans les réglages du chauffeur). */
 const motifPhoto=(f,t)=>(S.motifPhoto||[]).includes(f.type_id||t.type);
+
+/* Démarrage : en fin de fichier, une fois toutes les icônes et fonctions définies. */
+render();if(S.jeton){vider().then(charger);viderPhotos();viderDonnees();viderPointages()}else S.charge=true;
