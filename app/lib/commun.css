@@ -128,3 +128,11 @@ div.f{display:flex;flex-direction:column;gap:6px;min-width:0}div.f>span{font-siz
 .mat .matls{display:flex;flex-direction:column;gap:6px}
 .matl{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto auto;gap:6px;align-items:center}
 .matl input,.matl select{min-width:0}
+.matl.num{grid-template-columns:4.2em minmax(0,1fr) auto auto}
+.matl.num .mat-n{grid-column:1/-1}
+.matl.num{padding-bottom:6px;border-bottom:1px dashed var(--line,#e3e6e3)}
+@media (max-width:560px){
+ .matl,.matl.num{grid-template-columns:4.2em minmax(0,1fr) auto}
+ .matl .mat-a{grid-column:2/4}
+ .matl .mat-s{grid-column:1/3}
+}

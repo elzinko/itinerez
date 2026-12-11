@@ -129,7 +129,7 @@ function valeurLisible(c,v){if(vide(v))return"";
  if(c.type==="multiple")return[].concat(v).join(", ");if(c.type==="nombre")return nb(v)+(c.unite?" "+c.unite:"");return String(v)}
 /** Champ de saisie d'un champ de type (id du DOM : préfixe + id du champ). */
 function saisieChamp(c,v,pre){const id=pre+c.id,lab=esc(c.libelle)+(c.unite&&c.type==="nombre"?` (${esc(c.unite)})`:"");
- if(c.type==="materiel")return saisieMateriel(c,v,id);
+ if(c.type==="materiel")return saisieMateriel(c,v,id,pre==="cx-"||pre==="sx-");
  if(c.type==="case")return`<label class="f ck"><input type="checkbox" id="${id}" ${v?"checked":""}> ${esc(c.libelle)}</label>`;
  if(c.type==="choix")return`<label class="f">${lab}<select id="${id}"><option value=""></option>${(c.options||[]).map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select></label>`;
  if(c.type==="multiple")return`<div class="f"><span>${lab}</span><div class="chips">${(c.options||[]).map((o,k)=>`<label class="chip ck"><input type="checkbox" id="${id}-${k}" ${[].concat(v||[]).includes(o)?"checked":""}> ${esc(o)}</label>`).join("")}</div></div>`;
@@ -146,9 +146,21 @@ function lireChamp(c,pre){const id=pre+c.id,e=document.getElementById(id);
    Valeur d'un champ « materiel » : lignes { a: article, q: quantité (null = inconnue), sens: "l" livrer | "r" reprendre }.
    Les articles proposés sont les options du champ (catalogue de l'entreprise) ; un autre intitulé reste possible. */
 const SENS_MAT={l:"Livrer",r:"Reprendre"};
-const lignesMat=v=>(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==="object").map(x=>({a:String(x.a||"").trim(),q:x.q==null||x.q===""||!Number.isFinite(+x.q)?null:+x.q,sens:x.sens==="r"?"r":"l"}));
-function matLisible(v){const ls=lignesMat(v);if(!ls.length)return"";
- return["l","r"].map(k=>{const l=ls.filter(x=>x.sens===k);return l.length?`${SENS_MAT[k]} : ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${x.a||"?"}`).join(", ")}`:""}).filter(Boolean).join(" · ")}
+/* Ce qui a été fait sur place (saisi par le chauffeur, rangé dans la tournée) : { lignes: [...mêmes lignes + n: « n° bac (n° étiquette), … »],
+   etiq: étiquette d'adresse corrigée, note: explication d'un écart }. Une ligne livrée ou reprise sans être prévue est simplement ajoutée. */
+const estRealise=v=>!!v&&!Array.isArray(v)&&typeof v==="object"&&Array.isArray(v.lignes);
+const lignesMat=v=>(Array.isArray(v)?v:estRealise(v)?v.lignes:[]).filter(x=>x&&typeof x==="object").map(x=>{const o={a:String(x.a||"").trim(),q:x.q==null||x.q===""||!Number.isFinite(+x.q)?null:+x.q,sens:x.sens==="r"?"r":"l"};if(x.n)o.n=String(x.n).trim();return o});
+function matLisible(v){const ls=lignesMat(v);if(!ls.length&&!estRealise(v))return"";
+ return[...["l","r"].map(k=>{const l=ls.filter(x=>x.sens===k);return l.length?`${estRealise(v)?(k==="l"?"Livré":"Repris"):SENS_MAT[k]} : ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${x.a||"?"}${x.n?` [${x.n}]`:""}`).join(", ")}`:""}),
+  estRealise(v)&&v.etiq?"Étiquette d'adresse corrigée":"",estRealise(v)&&v.note?`Note : ${v.note}`:""].filter(Boolean).join(" · ")}
+/** Numéros notés sur place : « 995181 (251024), 651299 / 251023 » → [{ bac, etiq }]. */
+const numerosMat=n=>String(n||"").split(/[,;\n]+/).map(x=>{const m=/([A-Za-z0-9]{3,})\s*(?:[(\/]\s*([A-Za-z0-9]{3,})\s*\)?)?/.exec(x);return m?{bac:m[1],etiq:m[2]||""}:null}).filter(Boolean);
+/** Différences entre le prévu (bon) et le fait (chauffeur), par article : [{ a, sens, prevu, fait }]. */
+function ecartsMat(prevu,fait){if(!estRealise(fait))return[];const m=new Map(),add=(x,k)=>{const c=cleCharge(x),e=m.get(c)||{a:x.a,sens:x.sens,prevu:0,fait:0};e[k]+=x.q||0;m.set(c,e)};
+ lignesMat(prevu).forEach(x=>x.a&&add(x,"prevu"));lignesMat(fait).forEach(x=>x.a&&add(x,"fait"));return[...m.values()].filter(e=>e.prevu!==e.fait)}
+const ecartLisible=e=>`${e.a} : ${e.sens==="r"?"repris":"livré"} ${nb(e.fait)} au lieu de ${nb(e.prevu)}`;
+/** Champs complétés par le chauffeur à chaque passage : ceux qu'il remplit, et le matériel qu'il voit (pour dire ce qui a été fait). */
+const champAFaire=c=>c.qui==="remplit"||(c.type==="materiel"&&c.qui==="voit");
 /** Ce qui est douteux sur une liste de matériel : ligne sans quantité ou sans article. */
 const matDouteux=v=>lignesMat(v).filter(x=>x.q==null||!x.a);
 /** Points à vérifier sur une fiche avant de partir : matériel illisible ou incomplet (souvent une erreur sur le bon). */
@@ -167,20 +179,26 @@ function chargement(t){const m=new Map();
    const k=cleCharge(x),e=m.get(k)||{k,a:x.a,sens:x.sens,q:0,inconnu:0,clients:[]};if(x.q==null)e.inconnu++;else e.q+=x.q;e.clients.push({id,q:x.q});m.set(k,e)}))});
  return[...m.values()].filter(e=>e.q||e.inconnu).sort((a,b)=>a.sens.localeCompare(b.sens)||a.a.localeCompare(b.a,"fr",{numeric:true}))}
 const qteCharge=e=>`${e.q?nb(e.q):""}${e.inconnu?`${e.q?" + ":""}?`:""}`;
-function ligneMatHtml(x,dl){return`<div class="matl"><input type="text" class="mat-q" inputmode="numeric" value="${x.q==null?"":esc(x.q)}" placeholder="Qté" aria-label="Quantité">
+function ligneMatHtml(x,dl,num){return`<div class="matl${num?" num":""}"><input type="text" class="mat-q" inputmode="numeric" value="${x.q==null?"":esc(x.q)}" placeholder="Qté" aria-label="Quantité">
  <input type="text" class="mat-a" value="${esc(x.a)}" ${dl?`list="${dl}"`:""} placeholder="Article" aria-label="Article" autocomplete="off">
  <select class="mat-s" aria-label="Livrer ou reprendre">${Object.entries(SENS_MAT).map(([k,t])=>`<option value="${k}" ${x.sens===k?"selected":""}>${t}</option>`).join("")}</select>
- <button type="button" class="btn ghost sm" data-mat="del" aria-label="Retirer la ligne">✕</button></div>`}
-function saisieMateriel(c,v,id){const dl=(c.options||[]).length?id+"-cat":"",ls=lignesMat(v);
- return`<div class="f mat" id="${id}" data-dl="${dl}"><span>${esc(c.libelle)}</span>${dl?`<datalist id="${dl}">${c.options.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`:""}
- <div class="matls">${(ls.length?ls:[{a:"",q:null,sens:"l"}]).map(x=>ligneMatHtml(x,dl)).join("")}</div>
- <button type="button" class="btn sm" data-mat="add" style="align-self:flex-start">+ Ajouter un article</button></div>`}
-function lireMateriel(e){return[...e.querySelectorAll(".matl")].map(r=>{const q=parseFloat(String(r.querySelector(".mat-q").value).replace(",","."));
-  return{a:r.querySelector(".mat-a").value.trim(),q:Number.isFinite(q)?q:null,sens:r.querySelector(".mat-s").value==="r"?"r":"l"}}).filter(x=>x.a||x.q!=null)}
+ <button type="button" class="btn ghost sm" data-mat="del" aria-label="Retirer la ligne">✕</button>${num?`<input type="text" class="mat-n" value="${esc(x.n||"")}" placeholder="N° bac (n° étiquette), …" aria-label="Numéros des bacs" autocomplete="off">`:""}</div>`}
+function saisieMateriel(c,v,id,num){const dl=(c.options||[]).length?id+"-cat":"",ls=lignesMat(v),r=estRealise(v)?v:{};
+ return`<div class="f mat" id="${id}" data-dl="${dl}" ${num?'data-num="1"':""}><span>${esc(c.libelle)}${num?" fait sur place":""}</span>${dl?`<datalist id="${dl}">${c.options.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`:""}
+ ${num?`<span class="small muted" style="text-transform:none;letter-spacing:0">Corrigez les quantités, ajoutez un bac repris en plus. Numéros : celui du bac puis, entre parenthèses, celui de l'étiquette.</span>`:""}
+ <div class="matls">${(ls.length?ls:[{a:"",q:null,sens:"l"}]).map(x=>ligneMatHtml(x,dl,num)).join("")}</div>
+ <button type="button" class="btn sm" data-mat="add" style="align-self:flex-start">+ Ajouter un article</button>
+ ${num?`<label class="ck" style="text-transform:none;letter-spacing:0;display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" class="mat-etiq" ${r.etiq?"checked":""}> Étiquette d'adresse corrigée sur place</label>
+ <input type="text" class="mat-note" value="${esc(r.note||"")}" maxlength="300" placeholder="Écart à expliquer (ex. ancien bac retrouvé, HS, repris)" aria-label="Note" autocomplete="off">`:""}</div>`}
+function lireMateriel(e){const ls=[...e.querySelectorAll(".matl")].map(r=>{const q=parseFloat(String(r.querySelector(".mat-q").value).replace(",",".")),n=r.querySelector(".mat-n"),o={a:r.querySelector(".mat-a").value.trim(),q:Number.isFinite(q)?q:null,sens:r.querySelector(".mat-s").value==="r"?"r":"l"};
+  if(n&&n.value.trim())o.n=n.value.trim();return o}).filter(x=>x.a||x.q!=null);
+ if(!e.dataset.num)return ls;const r={lignes:ls},et=e.querySelector(".mat-etiq"),no=e.querySelector(".mat-note");if(et&&et.checked)r.etiq=true;if(no&&no.value.trim())r.note=no.value.trim();return r}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-mat]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();
  const box=b.closest(".mat");if(!box)return;
- if(b.dataset.mat==="add"){const sens=[...box.querySelectorAll(".mat-s")].pop()?.value||"l";box.querySelector(".matls").insertAdjacentHTML("beforeend",ligneMatHtml({a:"",q:null,sens},box.dataset.dl));box.querySelector(".matl:last-child .mat-q")?.focus()}
+ if(b.dataset.mat==="add"){const sens=[...box.querySelectorAll(".mat-s")].pop()?.value||"l";box.querySelector(".matls").insertAdjacentHTML("beforeend",ligneMatHtml({a:"",q:null,sens},box.dataset.dl,!!box.dataset.num));box.querySelector(".matl:last-child .mat-q")?.focus()}
  else if(b.dataset.mat==="del"){const r=b.closest(".matl");if(box.querySelectorAll(".matl").length>1)r.remove();else r.querySelectorAll("input").forEach(i=>i.value="")}},true);
+/** Numéros de bacs notés sur place pour un client, toutes tournées confondues (recherche « où est passé ce bac »). */
+const numerosClient=id=>(typeof TOURS!=="undefined"?TOURS:[]).map(t=>Object.values((t.saisies||{})[id]||{}).filter(estRealise).flatMap(v=>lignesMat(v).map(x=>x.n||"")).join(" ")).join(" ");
 const duree=(ids,t)=>minutes(ids)+ids.reduce((s,id)=>s+arretMin(id,t),0);
 
 /* ---------- heures de passage ----------
