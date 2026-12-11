@@ -99,3 +99,4 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .charge.compacte .charge-l br{display:none}
 .charge.compacte .charge-l .small.muted::before{content:" · "}
 .charge.compacte>p.small.muted{display:none}
+.tc.import{cursor:default;border-style:dashed}

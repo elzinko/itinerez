@@ -7,8 +7,15 @@ async function chargerReglages(){if(!S.jeton||!sb)return;
  const {data,error}=await sb.rpc("chauffeur_reglages",{p_jeton:S.jeton});if(error||!data)return;
  const v=!!data.import;LS.set("ch-import",v?"1":null);if(v!==S.importOuvert){S.importOuvert=v;render()}}
 function blocCreation(){if(!S.importOuvert)return"";const c=S.creation;
- if(c)return `<div class="card"><h3>Création de la tournée</h3><span class="vis">${I.clock}${esc(c.etape)}</span><div class="prog"><i class="ok" style="width:${Math.round(100*(c.av||0))}%"></i></div>
-  <p class="small muted">Gardez l'appli ouverte pendant la lecture.</p></div>`;
+ /* Pendant la création : un bloc comme une carte de tournée, avec une case par page lue. */
+ if(c){const tot=c.pages||c.docs||1,fait=Math.min(c.page||0,tot),seg=Array.from({length:tot},(_,k)=>`<i class="${k<fait?"ok":k===fait&&c.lecture?"cur":""}"></i>`).join("");
+  return `<div class="tc import" aria-live="polite">
+  <span class="between"><span class="tdate">${longDate(TODAY)}</span><span class="chip info">Création en cours</span></span>
+  <span class="tname">Nouvelle tournée</span>
+  <span class="kv"><span><b>${fait}/${c.pages||"?"}</b>page${tot>1?"s":""} lue${fait>1?"s":""}</span><span><b>${c.fiches||0}</b>fiche${(c.fiches||0)>1?"s":""}</span><span><b>${Math.round(100*(c.av||0))} %</b>fait</span></span>
+  <span class="tl">${I.clock}<span>${esc(c.etape)}</span></span>
+  <div class="prog">${seg}</div>
+  <span class="small muted">Gardez l'appli ouverte pendant la lecture.</span></div>`}
  const tys=(TYPES||[]).filter(y=>!y.archive),cur=typeImport();
  return `<div class="card"><h3>Créer ma tournée du jour</h3><p class="small muted">Prenez vos fiches en photo, bien à plat, une par photo (ou choisissez des PDF). Elles sont lues sur le téléphone et l'ordre de passage est calculé pour éviter les allers-retours.</p>
  ${tys.length>1?`<label class="f">Type d'intervention<select id="chImportType"><option value="">Deviné d'après les fiches</option>${tys.map(y=>`<option value="${esc(y.id)}"${y.id===cur?" selected":""}>${esc(y.nom)}</option>`).join("")}</select></label>`:""}
@@ -24,16 +31,20 @@ document.addEventListener("change",e=>{if(e.target.id==="chImportType")LS.set("c
 let verrouEcran=null;
 document.addEventListener("change",async e=>{if(e.target.id!=="chImport"||!e.target.files.length||S.creation)return;
  const files=[...e.target.files];e.target.value="";
- const maj=(etape,av)=>{if(!S.creation)return;if(etape)S.creation.etape=etape;if(av!=null)S.creation.av=av;render()};
- S.creation={etape:"Préparation de la lecture",av:0};render();
+ const maj=(etape,av)=>{const c=S.creation;if(!c)return;if(etape){c.etape=etape;
+   const m=/page (\d+)\/(\d+)/.exec(etape),o=/OCR page (\d+)/.exec(etape);
+   if(m){c.pages=c.base+ +m[2];c.page=c.base+ +m[1]-1;c.lecture=true}else if(o){c.page=c.base+ +o[1]-1;c.lecture=true}}
+  if(av!=null)c.av=av;render()};
+ S.creation={etape:"Préparation de la lecture",av:0,docs:files.length,pages:files.every(f=>/^image\//.test(f.type||""))?files.length:0,page:0,base:0,fiches:0,lecture:true};render();
  try{verrouEcran=await navigator.wakeLock?.request("screen")}catch(_){}
  try{const lus=[],bilan=[];let motif="";
   for(const [i,f] of files.entries()){
    try{const r=await lireDocument(f,f.name||"",(et,x)=>maj(et?`Document ${i+1} sur ${files.length} : ${et}`:null,x!=null?(i+x)/files.length*.7:null));lus.push(...r);
+    {const c=S.creation;if(c){if(r.pages>1||!/^image\//.test(f.type||"")){c.base+=r.pages;c.pages=Math.max(c.pages,c.base);c.page=c.base}else{c.page=i+1;c.base=i+1}c.fiches=lus.length;render()}}
     bilan.push(`${f.name||"fichier"} (${f.type||"type inconnu"}, ${Math.round((f.size||0)/1024)} Ko) : ${r.pages} page(s), ${r.lisibles} lisible(s), ${r.car} caractères, ${r.length} fiche(s)`)}
    catch(x){motif=x.message||String(x);console.warn(x);bilan.push(`${f.name||"fichier"} (${f.type||"type inconnu"}) : ${motif}`);toast(`Document ${i+1} illisible : ${motif}`,4000)}}
   if(!lus.length){S.erreurImport=bilan.join(" · ");throw new Error("Aucune fiche lue. Reprenez les photos bien à plat, avec de la lumière."+(motif?` (${motif})`:""))}
-  S.erreurImport=null;
+  S.erreurImport=null;if(S.creation){S.creation.lecture=false;S.creation.page=S.creation.pages}
   /* Champs du type lus sur les fiches (matériel à livrer ou reprendre…), sauf ceux que l'équipe remplit sur place. */
   /* Type choisi, sinon deviné fiche par fiche d'après son texte. */
   const choisi=typeImport(),tys=(TYPES||[]).filter(y=>!y.archive);
