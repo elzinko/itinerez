@@ -50,7 +50,7 @@ async function envoyerPourTour(files){files=[...files];const N=files.length,d=S.
 
 /** Lit les fichiers en attente de l'entreprise, un par un, tant qu'il y en a. */
 async function lireFile(){if(LECTURE||!COMPTE||!COMPTE.acces||S.charge||horsLigne()||!(await fileDispo()))return;LECTURE=true;let veille=()=>{},n=0;
- try{const idx=parTel(),bilan={neuves:0,connues:0,ko:0,vides:0};
+ try{const idx=parTel(),bilan={neuves:0,connues:0,ko:0,vides:0},routes=[],bons=[];
   for(;;){const {data:f,error}=await sb.rpc("prendre_fichier",{p_entreprise:EID()});if(error||!f||!f.id)break;
    if(!n++)veille=await garderEveille();
    const t=f.tournee_id&&T(f.tournee_id);if(t)t.imp={...(t.imp||{}),etat:"lecture",maj:new Date().toISOString()};
@@ -58,13 +58,13 @@ async function lireFile(){if(LECTURE||!COMPTE||!COMPTE.acces||S.charge||horsLign
    const maj=(etape,sous)=>{if(etape)ch.etape=etape;if(sous!=null)ch.sous=Math.max(0,Math.min(1,sous));rafraichir()};rafraichir();
    let ids=[],err="";
    try{const {data:blob,error:e1}=await sb.storage.from("imports").download(f.chemin);if(e1)throw e1;
-    const lus=await lireDocument(blob,f.nom,maj);ids=(await enregistrerLus(lus,idx,bilan,maj,t&&t.type)).map(x=>x.id)}
+    const lus=await lireDocument(blob,f.nom,maj);routes.push(...(lus.routes||[]));bons.push(...lus.map(l=>({adr:l.adr,texte:l._texte})));ids=(await enregistrerLus(lus,idx,bilan,maj,t&&t.type)).map(x=>x.id)}
    catch(e){err=messageErreur(e)||"lecture impossible";toast(`« ${f.nom} » : ${err}`,4500)}
    await sb.rpc("fichier_lu",{p_fichier:f.id,p_fiches:ids,p_erreur:err});
    sb.storage.from("imports").remove([f.chemin]).catch(()=>{});
    if(t)ids.forEach(i=>{if(!t.ids.includes(i))t.ids.push(i)});
    if(S.td&&S.td.id===f.tournee_id&&ids.length){ids.forEach(i=>S.td.sel.add(i));if(S.td.dechAuto)S.td.dech=proposeDech([...S.td.sel],S.td.date);recalculer()}}
-  S.charge=null;if(n){await recharger();if(bilanTexte(bilan))toast(bilanTexte(bilan)+".",5000)}}
+  S.charge=null;if(n){await recharger();noterControle(routes,bons);if(bilanTexte(bilan))toast(bilanTexte(bilan)+"."+(S.controle?" Attention : des bons sont à vérifier.":""),6000)}}
  finally{S.charge=null;LECTURE=false;veille();if(n)rafraichir()}}
 
 /* ---------- retour du réseau : envoi de ce qui attend sur l'appareil ---------- */
