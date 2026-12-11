@@ -40,7 +40,7 @@ function fiches(){
  return `<div class="head"><div><h2>Clients</h2><p class="lead small">${F.length} client${F.length>1?"s":""}. Seul le bureau peut les voir et les modifier.</p></div>
  <div class="row"><label class="btn pri" for="phIn" title="Fiche papier, courrier, bon : lu sur votre appareil">${I.cam}Photo ou PDF</label><label class="btn" for="xlIn" title="Une ligne par client (.xlsx, .xls, .ods, .csv)">${I.xls}Excel</label><button class="btn" data-act="newFiche">${I.plus}Nouveau client</button>
  <input type="file" id="phIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="xlIn" accept=".xlsx,.xls,.ods,.csv" hidden></div></div>
- ${chargeCarte()}${S.lecture?`<div class="card"><span class="vis">${I.clock}${esc(S.lecture)}</span></div>`:""}
+ ${chargeCarte()}${carteControle()}${S.lecture?`<div class="card"><span class="vis">${I.clock}${esc(S.lecture)}</span></div>`:""}
  <div class="tool"><div class="search">${I.search}<input type="search" id="q" placeholder="Nom, téléphone, adresse, n° de bac…" value="${esc(S.q)}" autocomplete="off"></div>
  <div class="fwrap"><button class="btn ${nf?"on":""}" data-act="tfilt" aria-expanded="${!!S.tfo}">${I.sort}Filtres${nf?`<span class="badge">${nf}</span>`:""}</button>
  ${S.tfo?`<div class="fpop"><label class="f">Commune<select id="ville"><option value="">Toutes</option>${villes.map(v=>`<option ${v===S.ville?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
@@ -140,7 +140,7 @@ function tedit(){
    ${alH.map(m=>`<span class="vis" style="color:var(--warn)">${I.warn}${esc(m)}</span>`).join("")}
    ${sel.length&&proposeDech(sel,d.date)?`<span class="vis">${I.bin}Proposée par les fiches : ${esc(D(proposeDech(sel,d.date)).nom)}${d.dech!==proposeDech(sel,d.date)?` · <button class="btn ghost sm" style="text-decoration:underline;color:var(--sp);min-height:0;padding:0" data-act="useProp">utiliser celle-ci</button>`:""}</span>`:""}</div>
   <div class="card"><div class="between"><h3>Clients</h3><span class="row"><label class="btn sm" for="phTour" title="Chaque document lu devient une fiche, ajoutée à cette tournée">${I.cam}Photo ou PDF</label><input type="file" id="phTour" accept="image/*,application/pdf" multiple hidden><span class="chip sp">${sel.length} choisi${sel.length>1?"s":""}</span></span></div>
-   ${chargeCarte()}${S.lecture?`<span class="vis">${I.clock}${esc(S.lecture)}</span>`:""}
+   ${chargeCarte()}${carteControle()}${S.lecture?`<span class="vis">${I.clock}${esc(S.lecture)}</span>`:""}
    <div class="search">${I.search}<input type="search" id="tpq" placeholder="Chercher un client, une commune" value="${esc(S.tpq)}" autocomplete="off"></div>
    ${filtrePick(list,d)}
    <ul class="pick">${list.map(f=>{const o=other(f.id);return `<li><label><input type="checkbox" data-pick="${f.id}" ${d.sel.has(f.id)?"checked":""}><span><b>${esc(fullName(f))}</b> ${typeChip(f.type_id,true)} ${chipVerif(f)}<br><span class="small muted">${esc(f.ville)}${o?` · déjà dans « ${esc(tName(o))} » (${esc(CHn(o.ch))})`:""}</span></span></label></li>`}).join("")}</ul></div>
@@ -303,7 +303,7 @@ async function placerEnFond(ids){const fs=ids.map(G).filter(f=>f&&!aPos(f));let 
 /** Enregistre les fiches lues : réutilise une fiche connue (même téléphone), sinon l'enregistre même incomplète
  * (« À compléter », à corriger ensuite dans la liste). Renvoie les fiches à mettre dans la tournée. */
 async function enregistrerLus(lus,idx,bilan,maj,type){const prises=[],neuves=[],completees=[];
- if(!lus.length)bilan.vides++;
+ if(!lus.length&&!(lus.routes&&lus.routes.length))bilan.vides++;
  for(const l of lus){const cle=cleTel(l.tel),ex=cle.length>=9&&idx.get(cle);
   if(ex){if(!prises.includes(ex)){prises.push(ex);bilan.connues++}
    // Fiche connue : les champs du type lus sur ce nouveau document la complètent (nouvelle intervention, même client).
@@ -339,14 +339,22 @@ async function lireFichiers(files,pourTour){files=[...files];const N=files.lengt
  const poserTour=async fini=>{if(!tour)return;tour.ids=F.filter(f=>d.sel.has(f.id)).map(f=>f.id);tour.dech=d.dech;
   tour.imp=fini?null:{etat:"lecture",fait:ch.k,total:N,etape:ch.etape,maj:new Date().toISOString()};try{await sauver("tournees",tour)}catch(e){console.error(e)}};
  if(d){tour=tourPourImport(d);await poserTour(false)}
- const idx=parTel(),bilan={neuves:0,connues:0,ko:0,vides:0};
+ const idx=parTel(),bilan={neuves:0,connues:0,ko:0,vides:0},routes=[],bons=[];
  for(const [k,f] of files.entries()){const nom=f.name||"photo";ch.k=k;ch.nom=nom;maj("Lecture",0);
   let lus=[];try{lus=await lireDocument(f,nom,maj)}catch(e){toast(`« ${nom} » : ${e.message}`,4500)}
+  routes.push(...(lus.routes||[]));bons.push(...lus.map(l=>({adr:l.adr,texte:l._texte})));
   try{const prises=await enregistrerLus(lus,idx,bilan,maj,d&&d.type);if(d&&prises.length){prises.forEach(x=>d.sel.add(x.id));if(d.dechAuto)d.dech=proposeDech([...d.sel],d.date)}}catch(e){toast(messageErreur(e),4500)}
   ch.k=k+1;maj("Fichier lu",0);if(tour)await poserTour(false)}
  S.charge=null;veille();
  if(d){recalculer();await poserTour(true)}
- toast((bilanTexte(bilan)||"Aucune fiche lue dans ces fichiers")+".",5000);render()}
+ noterControle(routes,bons);
+ toast((bilanTexte(bilan)||"Aucune fiche lue dans ces fichiers")+"."+(S.controle?" Attention : "+S.controle.liste.length+" point"+(S.controle.liste.length>1?"s":"")+" à vérifier sur les bons.":""),6000);render()}
+/* ---------- contrôle des bons lus : feuille de route et numérotation ----------
+   Affiché jusqu'à ce que le bureau le masque (un bon manquant se voit avant le départ, pas sur la route). */
+function noterControle(routes,bons){const l=controleBons(routes,bons);S.controle=l.length?{liste:l,le:new Date().toISOString(),route:routes.length>0}:null}
+const carteControle=()=>S.controle?`<div class="card" style="border-color:var(--warn)"><div class="between"><span class="vis" style="color:var(--warn)">${I.warn}<b>Bons à vérifier</b></span><button class="btn ghost sm" data-act="masquerControle">Masquer</button></div>
+ <ul class="small" style="margin:0;padding-left:18px">${S.controle.liste.map(m=>`<li>${esc(m)}</li>`).join("")}</ul>
+ <p class="small muted" style="margin:6px 0 0">Lu le ${new Date(S.controle.le).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}${S.controle.route?", avec la feuille de route":""}. Demandez le bon manquant avant le départ.</p></div>`:"";
 /** Tournée de l'éditeur, créée en base si elle n'existe pas encore. */
 function tourPourImport(d){try{readTd()}catch(e){}
  let t=d.id&&T(d.id);if(!t){t={id:uid(),nom:"",type:d.type||"",depart:d.depart||"",cam:d.cam,date:d.date,ch:d.ch,eq:d.eq,dech:d.dech,ids:[],st:{},i:0,trace:[],envoyee:false,prog:""};d.id=t.id;TOURS.push(t)}
@@ -463,6 +471,7 @@ document.addEventListener("click",async e=>{
    await enr(async()=>{await sauver("chauffeurs",c);const ex=CH.find(x=>x.id===c.id);if(ex)Object.assign(ex,c);else CH.push({...c});S.panel=null},"Chauffeur enregistré");break}
   case "mvStop":{const d=S.td,o=ordreCourant(d,[...d.sel]),i=+el.dataset.i,j=i+(+el.dataset.n);if(j<0||j>=o.length)return;
    [o[i],o[j]]=[o[j],o[i]];d.ord=o;d.manuel=true;recalculer();const y=scrollY;render();scrollTo({top:y});break}
+  case "masquerControle":S.controle=null;render();break;
   case "imprimerCharge":imprimerChargement();break;
   case "autoOrd":S.td.manuel=false;recalculer();render();toast("Calcul du meilleur ordre…");break;
   case "useProp":readTd();S.td.dech=proposeDech([...S.td.sel],S.td.date);S.td.dechAuto=true;recalculer();render();break;

@@ -58,4 +58,23 @@ assert.deepEqual(L.materielDepuisTexte(bon, cat), [
 // Article hors catalogue : gardé tel qu'écrit, sans le manuscrit.
 assert.deepEqual(L.materielDepuisTexte("Livraison\n1 BAC 770 JA   12345 (678)\n1 coût d'intervention", cat), [{ a: "BAC 770 JA", q: 1, sens: "l" }]);
 assert.deepEqual(L.champsDepuisTexte("Livraison\n30 BIO SEAU", [{ id: "m", libelle: "Matériel", type: "materiel", options: cat, qui: "voit" }]), { m: [{ a: "BIO SEAU", q: 30, sens: "l" }] });
+
+// Feuille de route (texte OCR réel) : arrêts numérotés, sans le retour au dépôt ni les distances ; bon manquant signalé.
+const feuille = `ô 08:00          à Route de Montereau 77670 vernou la celle
+ô  08:05-4       1. 3 RUE LA FONTAINE, 77670, ST MAMMES - 3 Rue La Fontaine, 77670 Saint-Mammès, France
+& 08:24-9,1 3. 46 AVENUE GEORGES CLEMENCEAU, 77250, MORET SUR LOING - 46 Avenue Georges Clemenceau,
+@ 08:30-9.3 4.80 AVENUE GEORGES CLEMENCEAU, 77250, MORET SUR LOING - 80 Avenue Georges Clemenceau,
+& 08:49 --         7.1 SENTIER ELOQUE, 77250, VENEUX LES SABLONS - Veneux-les-Sablons, Moret-Loing-et-Orvanne,
+11.4 km           77250 Moret-Loing-et-Orvanne, France
+@ 09:01-13 9.1-5 SQUARE CAHEN MICHEL, 77250, VENEUX LES SABLONS - 1 Square Cahen Michel, 77250 Moret-
+& 09:23-         11. Route de Montereau 77670 vernou la celle - Route de Montereau, 77670 Vernou-la-Celle-sur-Seine,`;
+assert.deepEqual(L.arretsFeuille(feuille).map((a) => a.n), [1, 3, 4, 7, 9]);
+assert.deepEqual(L.arretsFeuille("Nom : MARTIN\n12 rue Grande\n77430 Champagne"), []);
+const bonsLus = [
+  { adr: "3 RUE LA FONTAINE", texte: "N° fiche : 20261211-64" }, { adr: "46 AVENUE GEORGES CLEMENCEAU", texte: "N° fiche : 20261211-62" },
+  { adr: "1 SENTIER ELOQUE", texte: "N° fiche : 20261211-60" }, { adr: "5 SQUARE CAHEN pre SGBUARE", texte: "N° fiche : 20261211-67" }];
+const al = L.controleBons([L.arretsFeuille(feuille)], bonsLus);
+assert.equal(al.length, 2);
+assert.match(al[0], /Arrêt n° 4 .*80 AVENUE GEORGES CLEMENCEAU/);
+assert.match(al[1], /20261211-61, 20261211-63, 20261211-65, 20261211-66/);
 console.log("lecture : OK");

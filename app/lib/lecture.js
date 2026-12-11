@@ -225,6 +225,33 @@ function materielDepuisTexte(texte,catalogue){const out=[];let sens=null,vus=0;
   if(cat.some(x=>k.startsWith(x.k))||(MAT_MOT.test(minAccent(l))&&/\d/.test(l)))out.push({a:article(l),q:null,sens})}
  return out}
 
+/* ---------- feuille de route et bons manquants ----------
+   Feuille de route : liste numérotée « 4. 80 AVENUE GEORGES CLEMENCEAU, 77250, MORET SUR LOING - … » (ex. RouteXL),
+   avec ou sans heure devant. Le départ et le retour (lignes sans numéro, même adresse) ne comptent pas. */
+const RE_ARRET=/^[^\w]*(?:\d{1,2}[:h]\d{2}\S*[\s\-–]*)?(\d{1,2})\s*\.\s*(\S.*)$/;
+function arretsFeuille(texte){const lignes=String(texte||"").replace(/\r/g,"").split("\n").map(l=>l.trim()).filter(Boolean),out=[],libres=[];
+ for(const l of lignes){const m=RE_ARRET.exec(l);const adr=m&&propre(m[2].split(/\s[-–]\s/)[0]);
+  // « 11.4 km » est une distance, pas un arrêt ; un numéro déjà vu est une ligne parasite.
+  if(m&&adr&&!/^\d+\s*km\b/i.test(adr)&&(/\b\d{5}\b/.test(adr)||RE_VOIE.test(adr)||RE_VOIE_SEULE.test(adr))){if(!out.some(a=>a.n===+m[1]))out.push({n:+m[1],adr})}else libres.push(compact(l))}
+ if(out.length<3)return[];
+ // Retour au point de départ : même adresse qu'une ligne sans numéro (le départ).
+ return out.filter(a=>{const k=compact(a.adr);return !(k.length>8&&libres.some(x=>x.includes(k)))})}
+/** Numéro et voie d'une adresse, pour comparer une ligne de feuille de route à un bon. */
+const cleAdresse=a=>{const p=String(a||"").split(",")[0],m=/^\s*(\d+(?:\s*-\s*\d+)?)\s*(?:bis|ter)?\b/i.exec(p);return{num:m?m[1].replace(/\s/g,""):"",voie:compact(p.replace(/^\s*\d+(?:\s*-\s*\d+)?\s*(?:bis|ter)?\b/i,""))}};
+function memeAdresse(a,b){const x=cleAdresse(a),y=cleAdresse(b);if(!x.voie||!y.voie)return false;
+ // Numéros : « 1-5 » et « 5 » vont ensemble ; 46 et 80 non.
+ if(x.num&&y.num){const px=x.num.split("-"),py=y.num.split("-");if(!px.some(n=>py.includes(n)))return false}
+ let k=0;while(k<x.voie.length&&x.voie[k]===y.voie[k])k++;  // début de voie commun (OCR souvent abîmé en fin de ligne)
+ return x.voie===y.voie||k>=Math.min(10,x.voie.length,y.voie.length)}
+/** Bons lus comparés à la feuille de route et à leur numérotation : ce qui semble manquer.
+    bons : [{ adr, texte }]. Numéros de bon reconnus : « 20261211-65 » (date puis numéro d'ordre). */
+function controleBons(routes,bons){const alertes=[];
+ (routes||[]).forEach(r=>r.forEach(a=>{if(!bons.some(b=>memeAdresse(a.adr,b.adr)||compact(b.texte||"").includes(compact(a.adr.split(",")[0]))))alertes.push(`Arrêt n° ${a.n} de la feuille de route (${a.adr}) : aucun bon lu pour cette adresse`)}));
+ const nums=new Map();bons.forEach(b=>{const m=/\b(20\d{6})\s*[-–]\s*(\d{1,4})\b/.exec(b.texte||"");if(m){const l=nums.get(m[1])||new Set();l.add(+m[2]);nums.set(m[1],l)}});
+ nums.forEach((l,pre)=>{const v=[...l].sort((a,b)=>a-b);if(v.length<2)return;const manq=[];for(let i=v[0]+1;i<v[v.length-1];i++)if(!l.has(i))manq.push(i);
+  if(manq.length&&manq.length<=10)alertes.push(`Bon${manq.length>1?"s":""} n° ${manq.map(i=>`${pre}-${i}`).join(", ")} non trouvé${manq.length>1?"s":""} parmi les documents lus (${pre}-${v[0]} à ${pre}-${v[v.length-1]}) : manquant ou mal lu, à vérifier`)});
+ return alertes}
+
 /* ---------- Excel / CSV ---------- */
 async function lireTableau(fichier){
  await chargerScript("/vendor/xlsx/xlsx.full.min.js");
@@ -326,7 +353,9 @@ async function lireDocument(f,nom,maj){let pages=[];
    const {texte,conf}=await ocrDetail(await imagePourOcr(f,r),m=>maj(/pr[ée]paration/i.test(m)?"Préparation de la lecture (première fois)":null),x=>maj(null,base+x*.7/rot.length));
    const fi=ficheDepuisTexte(texte),note=conf+15*[fi.tel,fi.adr,fi.cp,fi.nom].filter(Boolean).length;if(!best||note>best.note)best={texte,note};if(fi.adr&&fi.tel&&conf>=65)break}
   pages=[best.texte]}
- return pages.filter(t=>t&&t.trim().length>10).map(t=>({...(typeof blank==="function"?blank():{}),...ficheDepuisTexte(t),_texte:t}))}
+ // Une feuille de route (liste numérotée des adresses) ne devient pas une fiche : elle sert à vérifier qu'aucun bon ne manque.
+ const lisibles=pages.filter(t=>t&&t.trim().length>10),res=lisibles.filter(t=>!arretsFeuille(t).length).map(t=>({...(typeof blank==="function"?blank():{}),...ficheDepuisTexte(t),_texte:t}));
+ res.routes=lisibles.map(arretsFeuille).filter(l=>l.length);return res}
 const requeteAdresse=p=>[p.adr,[p.cp,p.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
-if(typeof module!=="undefined")module.exports={ficheDepuisTexte,champsDepuisTexte,materielDepuisTexte,colonneDevinee,lignesVersFiches,normTel,cleTel};
+if(typeof module!=="undefined")module.exports={ficheDepuisTexte,champsDepuisTexte,materielDepuisTexte,arretsFeuille,controleBons,colonneDevinee,lignesVersFiches,normTel,cleTel};
