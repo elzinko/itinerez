@@ -370,7 +370,7 @@ async function lireDocument(f,nom,maj){let pages=[];
   pages=[best.texte]}
  // Une feuille de route (liste numérotée des adresses) ne devient pas une fiche : elle sert à vérifier qu'aucun bon ne manque.
  const lisibles=pages.filter(t=>t&&t.trim().length>10),res=lisibles.filter(t=>!arretsFeuille(t).length).map(t=>({...(typeof blank==="function"?blank():{}),...ficheDepuisTexte(t),_texte:t}));
- res.routes=lisibles.map(arretsFeuille).filter(l=>l.length);return res}
+ res.routes=lisibles.map(arretsFeuille).filter(l=>l.length);res.pages=pages.length;res.lisibles=lisibles.length;res.car=pages.join("").length;return res}
 const requeteAdresse=p=>[p.adr,[p.cp,p.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
 if(typeof module!=="undefined")module.exports={ficheDepuisTexte,champsDepuisTexte,materielDepuisTexte,typeDepuisTexte,arretsFeuille,controleBons,colonneDevinee,lignesVersFiches,normTel,cleTel};

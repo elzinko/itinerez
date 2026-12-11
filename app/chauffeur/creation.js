@@ -12,7 +12,10 @@ function blocCreation(){if(!S.importOuvert)return"";const c=S.creation;
  const tys=(TYPES||[]).filter(y=>!y.archive),cur=typeImport();
  return `<div class="card"><h3>Créer ma tournée du jour</h3><p class="small muted">Prenez vos fiches en photo, bien à plat, une par photo (ou choisissez des PDF). Elles sont lues sur le téléphone et l'ordre de passage est calculé pour éviter les allers-retours.</p>
  ${tys.length>1?`<label class="f">Type d'intervention<select id="chImportType"><option value="">Deviné d'après les fiches</option>${tys.map(y=>`<option value="${esc(y.id)}"${y.id===cur?" selected":""}>${esc(y.nom)}</option>`).join("")}</select></label>`:""}
- <label class="btn pri full" for="chImport">${I.cam||""}Photos ou PDF des fiches</label></div>`}
+ <label class="btn pri full" for="chImport">${I.cam||""}Photos ou PDF des fiches</label>
+ ${S.erreurImport?`<p class="small" style="color:var(--danger,#e66)">Dernier essai : ${esc(S.erreurImport)}</p>`:""}
+ <p class="small muted" style="text-align:right">version ${VERSION_IMPORT}</p></div>`}
+const VERSION_IMPORT="11/12 16h45";
 /* Champ de fichiers posé une fois pour toutes hors de l'écran redessiné : le choix survit à un rafraîchissement. */
 if(!document.getElementById("chImport")){const i=document.createElement("input");Object.assign(i,{type:"file",id:"chImport",accept:"image/*,application/pdf",multiple:true,hidden:true});document.body.appendChild(i)}
 /* Type des fiches importées : choisi dans la liste (gardé pour la fois suivante), ou le seul type actif. */
@@ -25,11 +28,13 @@ document.addEventListener("change",async e=>{if(e.target.id!=="chImport"||!e.tar
  const maj=(etape,av)=>{if(!S.creation)return;if(etape)S.creation.etape=etape;if(av!=null)S.creation.av=av;render()};
  S.creation={etape:"Préparation de la lecture",av:0};render();
  try{verrouEcran=await navigator.wakeLock?.request("screen")}catch(_){}
- try{const lus=[];let motif="";
+ try{const lus=[],bilan=[];let motif="";
   for(const [i,f] of files.entries()){
-   try{lus.push(...await lireDocument(f,f.name||"",(et,x)=>maj(et?`Document ${i+1} sur ${files.length} : ${et}`:null,x!=null?(i+x)/files.length*.7:null)))}
-   catch(x){motif=x.message||String(x);console.warn(x);toast(`Document ${i+1} illisible : ${motif}`,4000)}}
-  if(!lus.length)throw new Error("Aucune fiche lue. Reprenez les photos bien à plat, avec de la lumière."+(motif?` (${motif})`:""));
+   try{const r=await lireDocument(f,f.name||"",(et,x)=>maj(et?`Document ${i+1} sur ${files.length} : ${et}`:null,x!=null?(i+x)/files.length*.7:null));lus.push(...r);
+    bilan.push(`${f.name||"fichier"} (${f.type||"type inconnu"}, ${Math.round((f.size||0)/1024)} Ko) : ${r.pages} page(s), ${r.lisibles} lisible(s), ${r.car} caractères, ${r.length} fiche(s)`)}
+   catch(x){motif=x.message||String(x);console.warn(x);bilan.push(`${f.name||"fichier"} (${f.type||"type inconnu"}) : ${motif}`);toast(`Document ${i+1} illisible : ${motif}`,4000)}}
+  if(!lus.length){S.erreurImport=bilan.join(" · ");throw new Error("Aucune fiche lue. Reprenez les photos bien à plat, avec de la lumière."+(motif?` (${motif})`:""))}
+  S.erreurImport=null;
   /* Champs du type lus sur les fiches (matériel à livrer ou reprendre…), sauf ceux que l'équipe remplit sur place. */
   /* Type choisi, sinon deviné fiche par fiche d'après son texte. */
   const choisi=typeImport(),tys=(TYPES||[]).filter(y=>!y.archive);
@@ -55,5 +60,5 @@ document.addEventListener("change",async e=>{if(e.target.id!=="chImport"||!e.tar
   S.creation=null;await charger();S.tour=data;S.mode="un";S.synth=false;render();scrollTo({top:0});
   const ko=ordre.filter(f=>!aPos(f)).length;
   toast(`Tournée prête : ${ordre.length} client${ordre.length>1?"s":""}${ko?`, dont ${ko} sans adresse trouvée (en fin de liste)`:""}. Touchez « Je pars » pour démarrer.`,6000)}
- catch(x){S.creation=null;render();toast(/fetch|network/i.test(x.message||"")?"Pas de connexion Internet : la tournée n'a pas pu être enregistrée.":x.message||String(x),6000)}
+ catch(x){S.creation=null;S.erreurImport=S.erreurImport||x.message||String(x);render();toast(/fetch|network/i.test(x.message||"")?"Pas de connexion Internet : la tournée n'a pas pu être enregistrée.":x.message||String(x),6000)}
  finally{try{verrouEcran&&verrouEcran.release()}catch(_){}verrouEcran=null}});
