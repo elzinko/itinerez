@@ -9,8 +9,12 @@ function render(){
  $("#topR").innerHTML=S.me?`<button class="btn ghost sm" data-act="logout">${I.out}Sortir</button>`:"";
  $("#main").innerHTML=!sb?`<div class="empty">Service pas encore configuré.</div>`:!S.me?(S.jeton&&!S.charge?`<div class="empty">Chargement…</div>`:login()):CT()?(S.synth?synthView():tourView()):S.past?pastView():S.pageCreation&&typeof pageCreation==="function"?pageCreation():home();
  $("#bottom").innerHTML=!(S.me&&CT()&&!S.synth&&S.mode==="un"&&seq(CT()).length)?"":CT().pointe&&!CT().parti?dockDep():dock();
- monterCartes();
+ ajusterArret();monterCartes();
 }
+/* Fiche d'arrêt « Un par un » : même hauteur quel que soit le volet, jusqu'à la barre du bas ; le volet défile dedans s'il le faut. */
+function ajusterArret(){const c=document.querySelector(".stepcard.plein");if(!c)return;const d=document.querySelector(".dock");
+ const bas=innerHeight-(d?d.offsetHeight:0),h=Math.floor(bas-(c.getBoundingClientRect().top+scrollY)-10);c.style.height=Math.max(320,h)+"px"}
+addEventListener("resize",()=>ajusterArret());
 function login(){
  if(!S.noms)return `<div class="login"><h2>Connexion</h2><p class="lead">Tapez le code de votre entreprise. Le bureau vous l'a donné.</p>
   <label class="f">Code entreprise<input type="text" id="ent" class="mono" value="${esc(S.ent)}" autocomplete="organization" autocapitalize="characters" placeholder="ex. DUPONT-042" style="text-transform:uppercase;font-size:1.3rem"></label>
@@ -89,10 +93,10 @@ function tourView(){
  const court=t.pointe&&t.parti&&!t.rentre;
  return `${head}${court?"":`<div class="between"><span class="mono small muted">ÉTAPE ${i+1} / ${seq(t).length}</span><span class="mono small muted">${done} traitée${done>1?"s":""} sur ${seq(t).length}</span></div>`}
  ${progBar(t,i)}
- <div class="stepcard ${stCl(st)}">
+ <div class="stepcard ${stCl(st)}${court?" plein":""}">
   <div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
   ${vs.length>1?`<div class="volets" role="tablist">${vs.map((x,k)=>`<button role="tab" aria-selected="${k===kv}" data-act="volet" data-k="${k}" class="${x.fait?"fait":""}">${esc(x.titre)}${x.fait?" ✓":""}</button>`).join("")}</div>`:""}
-  ${v.html}
+  <div class="volet-corps">${v.html}</div>
   ${vs.length>1||v.save?`<div class="row volet-nav">${kv>0?`<button class="btn sm" data-act="volet" data-k="${kv-1}" aria-label="${esc(vs[kv-1].titre)}">${I.prev}${v.save?"":esc(vs[kv-1].titre)}</button>`:"<span></span>"}${v.save||""}${kv<vs.length-1?`<button class="btn sm${v.save?"":" pri"}" data-act="volet" data-k="${kv+1}">${esc(vs[kv+1].titre)}${I.next}</button>`:"<span></span>"}</div>`:""}
  </div>${i===seq(t).length-1||done===seq(t).length?blocRetour(t):""}`}
 /** Enregistre les champs affichés de l'arrêt (seulement ceux à l'écran : les autres volets gardent leurs valeurs). */
@@ -102,20 +106,24 @@ function enregistrerSaisie(t,f,discret){const d={},present=c=>document.getElemen
  t.saisies[f.id]=sansVide(apres);const anc=fileDonnees(),q=anc.filter(x=>!(x.t===t.id&&x.f===f.id));q.push({t:t.id,f:f.id,d:{...(anc.find(x=>x.t===t.id&&x.f===f.id)||{}).d,...d},le:Date.now()});LS.set("ch-donnees",JSON.stringify(q));
  toast(navigator.onLine?"Enregistré":"Gardé sur le téléphone : envoi au retour du réseau");if(!discret)render();viderDonnees().then(render)}
 /** Volets d'un arrêt : « Client » toujours, puis ce qu'il y a à faire sur place. */
-function voletsArret(t,f,st){const out=[],cs=f.isDech?[]:champsDe(f.type_id||t.type),sx=(t.saisies||{})[f.id]||{},d={...(f.donnees||{}),...sx},prevu=f.donnees||{};
+function voletsArret(t,f,st){const court=t.pointe&&t.parti&&!t.rentre;const out=[],cs=f.isDech?[]:champsDe(f.type_id||t.type),sx=(t.saisies||{})[f.id]||{},d={...(f.donnees||{}),...sx},prevu=f.donnees||{};
  const vus=cs.filter(c=>c.qui==="voit"&&!vide(prevu[c.id])),aFaire=cs.filter(champAFaire),mat=aFaire.filter(c=>c.type==="materiel"),autres=aFaire.filter(c=>c.type!=="materiel");
  const fait=c=>c.type==="materiel"?estRealise(sx[c.id]):!vide(d[c.id]),att=fileDonnees().some(x=>x.t===t.id&&x.f===f.id);
  const p=passages(seq(t),t)[f.id],y=!f.isDech&&(TY(f.type_id)||TY(t.type));
  out.push({titre:"Client",html:`${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}
   ${st==="saute"?`<p class="small muted" style="margin:0">Vous n'y êtes pas allé${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}. Touchez « Fait » ou « Pas fait » si vous y passez finalement.</p>`:""}
-  ${p||y?`<span class="row small" style="gap:8px">${y?typeChip(y.id):""}${p?`<span class="muted">Arrivée prévue vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:""}</span>`:""}
-  <p class="lead" style="color:var(--ink);margin:0">${esc(f.adr)}<br>${esc(f.cp)} ${esc(f.ville)}</p>
+  ${court?`<span class="between small">${p?`<span class="muted">Arrivée vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:"<span></span>"}${t.pointe&&!st&&S.saut!==f.id?`<button class="lien-mini" data-act="sautOui" data-id="${esc(f.id)}">Je n'y vais pas</button>`:""}</span>
+  <p style="color:var(--ink);margin:0;font-weight:600">${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>`
+  :`${p||y?`<span class="row small" style="gap:8px">${y?typeChip(y.id):""}${p?`<span class="muted">Arrivée prévue vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:""}</span>`:""}
+  <p class="lead" style="color:var(--ink);margin:0">${esc(f.adr)}<br>${esc(f.cp)} ${esc(f.ville)}</p>`}
   ${f.infos?`<div class="infos"><b>${f.isDech?"Horaires et consignes":"Infos"}</b>${esc(f.infos)}</div>`:""}
   ${vus.filter(c=>!(mat.includes(c)&&st!=="saute")).length?`<dl class="champs-ch">${vus.filter(c=>!(mat.includes(c)&&st!=="saute")).map(c=>`<div><dt>${esc(c.libelle)}${c.type==="materiel"?" prévu":""}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
   <div class="two">${f.tel?`<a class="btn call" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}Appeler</a>`:`<span></span>`}<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}Itinéraire</a></div>
   ${t.pointe&&!st?S.saut===f.id?`<div class="saut"><label class="f">Pourquoi ? (facultatif)<input type="text" id="motif" maxlength="300" placeholder="ex. route barrée, client absent prévenu"></label>
    <div class="row"><button class="btn" data-act="sautNon">Retour</button><button class="btn pri" data-act="sauter" data-id="${esc(f.id)}">Confirmer : je n'y vais pas</button></div></div>`
-   :`<button class="btn ghost sm" style="align-self:flex-start" data-act="sautOui" data-id="${esc(f.id)}">${I.next}Je n'y vais pas</button>`:""}`});
+   :court?"":`<button class="btn ghost sm" style="align-self:flex-start" data-act="sautOui" data-id="${esc(f.id)}">${I.next}Je n'y vais pas</button>`:""}
+  ${t.parti&&!t.rentre&&aPos(f)?(()=>{const j=seq(t).indexOf(f.id),pr=j>0?G(seq(t)[j-1]):null,de=pr&&aPos(pr)?pr:DEPOT;
+   return aPos(de)?`<div class="map troncon">${mapSVG([f.id],{h:"t",cur:0,no:j+1,st:t.st,depuis:de,depuisNo:j})}</div>`:""})():""}`});
  const saisie=(liste,titre)=>({titre,fait:liste.every(fait),html:`<div class="champs-saisie">${liste.map(c=>saisieChamp(c,d[c.id],"cx-")).join("")}</div>
 `,save:`<button class="btn sm${att?"":" pri"}" data-act="saveDonnees" data-id="${esc(f.id)}">${I.check}${att?"En attente":"Enregistrer"}</button>`});
  if(st!=="saute"){if(mat.length)out.push(saisie(mat,"Matériel"));if(autres.length)out.push(saisie(autres,"Sur place"));

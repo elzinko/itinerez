@@ -259,7 +259,7 @@ const progBar=(t,cur)=>`<div class="prog">${seq(t).map((id,j)=>`<i class="${stCl
 /* ===== cartes : fond OpenStreetMap (Leaflet), tracés routiers, plein écran, zoom ===== */
 const MZ={},MS={};let MFS=null;const CARTES=[];
 function mapSVG(ids,o={}){
- ids=ids.filter(G);const key=(o.focus?"f":"")+(o.h||240)+":"+ids.join(",");MS[key]={ids,o};
+ ids=ids.filter(G);const key=(o.focus?"f":"")+(o.depuis?"d"+(o.depuis.id||"D"):"")+(o.h||240)+":"+ids.join(",");MS[key]={ids,o};
  const fs=MFS===key,fit=o.fitCur&&o.cur!=null,Z=MZ[key]||{};
  let s=`<div class="lmap" data-mk="${esc(key)}"></div><div class="zc"><button type="button" data-z="fs" aria-label="${fs?"Quitter le plein écran":"Plein écran"}">${fs?"✕":"⛶"}</button></div>`;
  if(fit)s+=`<button type="button" class="zview" data-z="view">${Z.whole?"Voir l'étape":"Voir toute la tournée"}</button>`;
@@ -267,7 +267,7 @@ function mapSVG(ids,o={}){
  return s}
 function marqueur(p,i,o){const st=o.st?o.st[p.id]:null,cur=o.cur===i;
  const cls=["pin",p.isDech?"dech":"",stCl(st),cur?"cur":"",o.cur!=null&&!cur&&i!==o.cur-1?"dim":""].join(" ");
- const txt=o.labels===false?"":p.isDech?"Dé":String(i+1);const sz=cur?30:24;
+ const txt=o.labels===false?"":p.isDech?"Dé":o.no!=null&&cur?String(o.no):String(i+1);const sz=cur?30:24;
  return L.divIcon({className:"",html:`<span class="${cls}">${txt}</span>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})}
 function monterCartes(){
  for(let k=CARTES.length-1;k>=0;k--){if(!document.body.contains(CARTES[k].el)){CARTES[k].map.remove();CARTES.splice(k,1)}}
@@ -279,7 +279,10 @@ function monterCartes(){
   map.attributionControl.setPrefix("");
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
   const pts=ids.map(G),hasCur=o.cur!=null,b=[];const legs=[];
-  if(o.route!==false&&ids.length&&aPos(DEPOT)){const f=[DEPOT,...pts,DEPOT].filter(aPos);for(let i=0;i<f.length-1;i++)legs.push(leg(f[i],f[i+1])||{g:[[f[i].lat,f[i].lon],[f[i+1].lat,f[i+1].lon]],straight:true})}
+  /* Tronçon seul : du point précédent (client ou dépôt) jusqu'au client affiché. */
+  if(o.depuis&&aPos(o.depuis)&&pts[0]&&aPos(pts[0])){const a=o.depuis,z=pts[0];legs.push(leg(a,z)||{g:[[a.lat,a.lon],[z.lat,z.lon]],straight:true});
+   L.marker([a.lat,a.lon],{icon:L.divIcon({className:"",html:`<span class="pin ${a===DEPOT?"depot":"ok dim"}">${a===DEPOT?"D":esc(o.depuisNo||"")}</span>`,iconSize:[24,24],iconAnchor:[12,12]})}).addTo(map)}
+  else if(o.route!==false&&ids.length&&aPos(DEPOT)){const f=[DEPOT,...pts,DEPOT].filter(aPos);for(let i=0;i<f.length-1;i++)legs.push(leg(f[i],f[i+1])||{g:[[f[i].lat,f[i].lon],[f[i+1].lat,f[i+1].lon]],straight:true})}
   const cs=getComputedStyle(document.body),col=v=>cs.getPropertyValue(v).trim()||"#0f6b4f";
   legs.forEach((l,i)=>{const isCur=hasCur&&i===o.cur;
    L.polyline(l.g,{color:"#fff",weight:isCur?9:6,opacity:hasCur&&!isCur?.35:.8,interactive:false}).addTo(map);
@@ -289,10 +292,10 @@ function monterCartes(){
   pts.forEach((p,i)=>{if(!aPos(p))return;const mk=L.marker([p.lat,p.lon],{icon:marqueur(p,i,o),title:p.isDech?p.nom:fullName(p),zIndexOffset:o.cur===i?1000:0}).addTo(map);
    if(o.act)mk.on("click",()=>document.dispatchEvent(new CustomEvent("carte-choix",{detail:{act:o.act,i,id:ids[i]}})));b.push([p.lat,p.lon])});
   const Z=MZ[key]||(MZ[key]={});
-  const fitCur=o.fitCur&&hasCur&&!Z.whole&&legs[o.cur];
+  const fitCur=o.fitCur&&hasCur&&!Z.whole&&legs[o.depuis?0:o.cur];
   if(Z.view&&Z.cur===o.cur&&Z.whole2===Z.whole)map.setView(Z.view.c,Z.view.z,{animate:false});
   else if(o.focus&&pts[0]&&aPos(pts[0]))map.setView([pts[0].lat,pts[0].lon],15);
-  else if(fitCur)map.fitBounds(L.latLngBounds(legs[o.cur].g),{padding:[34,34],maxZoom:17});
+  else if(fitCur)map.fitBounds(L.latLngBounds(legs[o.depuis?0:o.cur].g),{padding:[34,34],maxZoom:17});
   else if(b.length>1)map.fitBounds(L.latLngBounds(b),{padding:[24,24],maxZoom:15});
   else if(b.length)map.setView(b[0],14);
   else if(aPos(DEPOT))map.setView([DEPOT.lat,DEPOT.lon],12); // rien à montrer : la carte s'ouvre sur le dépôt
@@ -317,7 +320,7 @@ let toastT;function toast(m,ms=2600){let e=$("#toast");if(!e){e=document.createE
 if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 /* Version visible dans l'en-tête (connexion comprise) : pour vérifier qu'un téléphone a bien la dernière mise en ligne.
    À changer à chaque mise en ligne. */
-const VERSION_APPLI="11/12 19h20";
+const VERSION_APPLI="11/12 19h45";
 (()=>{const poser=()=>document.querySelectorAll(".brand").forEach(b=>{if(b.querySelector(".version"))return;
  const s=document.createElement("small");s.className="version";s.textContent="version "+VERSION_APPLI;s.style.cssText="opacity:.6;font-size:10px";b.appendChild(s)});
  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",poser):poser()})();
