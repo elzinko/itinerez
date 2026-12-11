@@ -94,3 +94,8 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .stepcard:has(.volets) .who{font-size:1.25rem;line-height:1.15}
 .entete-court>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .entete-court .grp{display:flex;flex-direction:row;gap:0;flex:none}
+/* Chargement en écran seul (avant le départ) : une ligne par article */
+.charge.compacte .charge-l li{padding-top:5px;padding-bottom:5px}
+.charge.compacte .charge-l br{display:none}
+.charge.compacte .charge-l .small.muted::before{content:" · "}
+.charge.compacte>p.small.muted{display:none}

@@ -317,7 +317,7 @@ let toastT;function toast(m,ms=2600){let e=$("#toast");if(!e){e=document.createE
 if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 /* Version visible dans l'en-tête (connexion comprise) : pour vérifier qu'un téléphone a bien la dernière mise en ligne.
    À changer à chaque mise en ligne. */
-const VERSION_APPLI="11/12 17h40";
+const VERSION_APPLI="11/12 17h55";
 (()=>{const poser=()=>document.querySelectorAll(".brand").forEach(b=>{if(b.querySelector(".version"))return;
  const s=document.createElement("small");s.className="version";s.textContent="version "+VERSION_APPLI;s.style.cssText="opacity:.6;font-size:10px";b.appendChild(s)});
  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",poser):poser()})();

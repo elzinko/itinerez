@@ -42,6 +42,18 @@ function pastView(){const done=TOURS.filter(t=>t.ch===S.me&&t.envoyee&&statut(t)
 function tourView(){
  const t=CT();if(!seq(t).length)return `<button class="btn ghost sm" style="padding-left:2px;align-self:flex-start" data-act="home">← Mes tournées</button><div class="empty">Cette tournée ne contient aucun arrêt.</div>`;
  t.i=Math.min(Math.max(0,t.i||0),seq(t).length-1);const i=t.i,f=G(seq(t)[i]),st=t.st[f.id],done=Object.keys(t.st).length;
+ /* « Un par un » avant le départ : chargement puis départ, un écran chacun. */
+ if(S.mode==="un"&&t.pointe&&!t.parti){const aCharger=!!chargement(t).length,et=[...(aCharger?["Chargement"]:[]),"Départ"],
+   k=S.etapeDep&&S.etapeDep.id===t.id?Math.min(S.etapeDep.k,et.length-1):0,nomEt=et[k];
+  return `<div class="entete-court"><button class="btn ghost sm" style="padding-left:2px" data-act="home" aria-label="Mes tournées">${I.prev}</button>
+   <span class="small muted">${longDate(t.date)} · ${seq(t).length} arrêt${seq(t).length>1?"s":""}</span><button class="btn ghost sm" data-act="mode" data-m="tout">Parcours</button></div>
+   ${et.length>1?`<div class="volets" role="tablist">${et.map((x,j)=>`<button role="tab" aria-selected="${j===k}" data-act="etapeDep" data-k="${j}">${j+1}. ${x}</button>`).join("")}</div>`:""}
+   ${nomEt==="Chargement"?blocChargement(t,true)
+    :`<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="crew">${I.truck}<span><b>${esc(CAMn(t.cam))}</b></span>${I.users}<span><b>${equipe(t).map(esc).join("</b>, <b>")}</b></span></div>
+      ${aCharger?`<p class="small muted" style="margin:0">Chargement : ${(()=>{const l=chargement(t).filter(e=>e.sens==="l"),n=l.filter(e=>(t.charge||{})[e.k]).length;return n===l.length?"tout est coché":`${n} sur ${l.length} coché${n>1?"s":""}`})()}</p>`:""}
+      ${blocDepart(t)}<p class="small muted" style="margin:0">La première fiche s'affichera quand vous toucherez « Je pars ».</p></div>`}
+   ${et.length>1?`<div class="row volet-nav">${k>0?`<button class="btn sm" data-act="etapeDep" data-k="${k-1}">${I.prev}${et[k-1]}</button>`:"<span></span>"}${k<et.length-1?`<button class="btn sm pri" data-act="etapeDep" data-k="${k+1}">${et[k+1]}${I.next}</button>`:"<span></span>"}</div>`:""}
+   ${popupCharge(t)}`}
  /* « Un par un » une fois parti : en-tête réduit à une ligne, pour que chaque volet de l'arrêt tienne sur l'écran. */
  const seg=`<div class="seg" role="group" aria-label="Affichage"><button data-act="mode" data-m="un" aria-pressed="${S.mode==="un"}">Un par un</button><button data-act="mode" data-m="tout" aria-pressed="${S.mode==="tout"}">Parcours</button></div>`;
  if(S.mode==="un"&&t.pointe&&t.parti&&!t.rentre){
@@ -138,10 +150,10 @@ const champCompteur=(q,val,ph)=>`<label class="f compteur">Compteur du véhicule
 /* ---------- chargement au dépôt ----------
    Le matériel à livrer de toute la tournée, à cocher dans le camion avant de partir. */
 const manqueCharge=t=>chargement(t).filter(e=>e.sens==="l"&&!(t.charge||{})[e.k]);
-function blocChargement(t){const ch=chargement(t),l=ch.filter(e=>e.sens==="l"),r=ch.filter(e=>e.sens==="r");if(!l.length&&!r.length)return"";
+function blocChargement(t,ouvert){const ch=chargement(t),l=ch.filter(e=>e.sens==="l"),r=ch.filter(e=>e.sens==="r");if(!l.length&&!r.length)return"";
  const c=t.charge||{},n=l.filter(e=>c[e.k]).length,fini=n===l.length,att=enAttenteP(t,"chargement");
  const nom=x=>{const g=G(x.id);return g?fullName(g):"?"};
- return `<details class="card charge" ${!t.parti&&!fini?"open":""}><summary><b>${I.truck} Chargement</b> <span class="chip ${fini?"ok":"warn"}">${fini?"tout est chargé":`${n}/${l.length} chargé${n>1?"s":""}`}</span>${att?' <span class="small muted">en attente d\'envoi</span>':""}</summary>
+ return `<details class="card charge${ouvert?" compacte":""}" ${ouvert||(!t.parti&&!fini)?"open":""}><summary><b>${I.truck} Chargement</b> <span class="chip ${fini?"ok":"warn"}">${fini?"tout est chargé":`${n}/${l.length} chargé${n>1?"s":""}`}</span>${att?' <span class="small muted">en attente d\'envoi</span>':""}</summary>
   ${l.length?`<p class="small muted" style="margin:4px 0">Cochez chaque article une fois dans le camion.</p><ul class="charge-l">${l.map(e=>`<li><label><input type="checkbox" data-charge="${esc(e.k)}" ${c[e.k]?"checked":""}><span><b class="mono">${qteCharge(e)}</b> × <b>${esc(e.a)}</b>${e.inconnu?` <span class="chip warn">quantité à vérifier avec le bureau</span>`:""}<br><span class="small muted">${e.clients.map(x=>`${esc(nom(x))} (${x.q==null?"?":nb(x.q)})`).join(", ")}</span></span></label></li>`).join("")}</ul>`:""}
   ${r.length?`<p class="small" style="margin:8px 0 0"><b>À reprendre, place à garder :</b> ${r.map(e=>`${qteCharge(e)} × ${esc(e.a)}`).join(", ")}</p>`:""}</details>`}
 /* Départ avec du matériel pas coché : fenêtre qui liste ce qui manque ; on peut partir quand même. */
@@ -287,6 +299,7 @@ document.addEventListener("click",async e=>{
   case "corrDep":S.corrDep=t.id;render();setTimeout(()=>$("#cpt-depart")?.focus(),0);break;
   case "past":go(()=>S.past=true);break;
   case "mode":go(()=>S.mode=el.dataset.m);break;
+  case "etapeDep":S.etapeDep={id:t.id,k:+el.dataset.k};render();scrollTo({top:0});break;
   case "volet":{const f=G(seq(t)[t.i]);if(f&&document.querySelector(".champs-saisie"))enregistrerSaisie(t,f,true);S.volet={id:f&&f.id,k:+el.dataset.k};render();scrollTo({top:0});break}
   case "prev":if(t.i>0){t.i--;noterEtape(t)}render();break;
   case "next":if(t.i<seq(t).length-1){t.i++;noterEtape(t)}render();break;
@@ -306,7 +319,7 @@ document.addEventListener("click",async e=>{
    S.confCpt=null;if(q==="depart")S.corrDep=null;
    const deja=q==="depart"?t.parti:t.rentre,le=efface?null:(deja||new Date().toISOString());pointer(t,q,le,efface?null:k);
    toast(efface?(q==="retour"?"Retour annulé":"Départ annulé"):deja?"Compteur noté":q==="retour"?`Retour au dépôt noté à ${heureDe(le)}`:`Départ noté à ${heureDe(le)}`);render();break}
-  case "fermerCharge":S.confCharge=null;S.cptAttente=null;render();document.querySelector(".charge")?.scrollIntoView({behavior:"smooth",block:"start"});break;
+  case "fermerCharge":S.confCharge=null;S.cptAttente=null;S.etapeDep={id:t.id,k:0};render();document.querySelector(".charge")?.scrollIntoView({behavior:"smooth",block:"start"});break;
   case "imprevu":S.imprevu=el.dataset.v==="0"?null:t.id;render();break;
   case "partDepot":{const m=$("#imp-motif")?.value||"",d=($("#imp-detail")?.value||"").trim(),faits=seq(t).filter(id=>t.st[id]);
    t.retours=[...retoursDe(t),{le:new Date().toISOString(),motif:[m,d].filter(Boolean).join(" : ")||"Autre",apres:faits[faits.length-1]||null}];S.imprevu=null;noterRetours(t);toast("Retour au dépôt noté");render();break}
