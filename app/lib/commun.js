@@ -246,6 +246,13 @@ const stCl=s=>ST_CL[s]||"";
 /** Étapes réellement parcourues (sans celles où le chauffeur n'est pas allé). */
 const seqFaite=t=>seq(t).filter(id=>t.st[id]!=="saute");
 /** Kilomètres réels relevés au compteur du véhicule, sinon null. */
+/* Retours au dépôt imprévus en cours de tournée : [{ le: heure du départ vers le dépôt, fin: heure où l'on repart, motif, apres: dernier arrêt fait }]. */
+const MOTIFS_RETOUR=["Matériel manquant","Erreur sur un bon","Camion plein","Panne ou problème du véhicule"];
+const retoursDe=t=>(Array.isArray(t&&t.retours)?t.retours:[]).filter(r=>r&&r.le);
+/** Kilomètres en plus estimés pour les retours imprévus (aller-retour depuis le dernier arrêt fait). */
+const kmRetours=t=>retoursDe(t).reduce((s,r)=>{const g=r.apres&&G(r.apres);return s+(g&&aPos(g)&&aPos(DEPOT)?2*dist(g,DEPOT):0)},0);
+const minRetours=t=>retoursDe(t).reduce((s,r)=>{if(!r.fin)return s;const m=Math.round((new Date(r.fin)-new Date(r.le))/60000);return s+(m>0&&m<600?m:0)},0);
+const retourLisible=r=>`${heureDe(r.le)}${r.fin?`–${heureDe(r.fin)}`:" (en cours)"} : ${r.motif||"sans motif"}`;
 const kmReel=t=>{if(t.kmDep==null||t.kmRet==null)return null;const d=t.kmRet-t.kmDep;return d>=0&&d<3000?d:null};
 const progBar=(t,cur)=>`<div class="prog">${seq(t).map((id,j)=>`<i class="${stCl(t.st[id])||(cur!=null&&j===cur?"cur":"")}"></i>`).join("")}</div>`;
 

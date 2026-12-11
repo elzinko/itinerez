@@ -119,6 +119,13 @@ select chauffeur_tournees(:'jeton')->'tournees'->0->'chargement' ? 'l|bac 500 om
 \if :ok_charge \else \echo 'ÉCHEC chargement non gardé' \quit \endif
 select essai(format('select chauffeur_chargement(%L, %L, ''[1]'')', :'jeton', :'t1')) <> 'ok' as ok_charge_type \gset
 \if :ok_charge_type \else \echo 'ÉCHEC chargement illisible accepté' \quit \endif
+-- Retour au dépôt imprévu : gardé et renvoyé au chauffeur ; un objet est refusé.
+select jsonb_array_length(chauffeur_retours(:'jeton', :'t1', '[{"le": "2026-12-11T09:40:00Z", "motif": "Matériel manquant"}]')) = 1 as ok_retour \gset
+\if :ok_retour \else \echo 'ÉCHEC retour imprévu non gardé' \quit \endif
+select jsonb_array_length(chauffeur_tournees(:'jeton')->'tournees'->0->'retours') = 1 as ok_retour \gset
+\if :ok_retour \else \echo 'ÉCHEC retour imprévu absent côté chauffeur' \quit \endif
+select essai(format('select chauffeur_retours(%L, %L, ''{}'')', :'jeton', :'t1')) <> 'ok' as ok_retour_type \gset
+\if :ok_retour_type \else \echo 'ÉCHEC retours illisibles acceptés' \quit \endif
 -- Départ et retour au dépôt pointés par le chauffeur : heure jamais dans le futur, effaçable, et pointage inconnu refusé.
 select (chauffeur_pointer(:'jeton', :'t1', 'depart', now() - interval '3 hours')->>'parti_le')::timestamptz < now()
    and (chauffeur_pointer(:'jeton', :'t1', 'retour', now() + interval '5 hours')->>'rentre_le')::timestamptz <= now() as ok_pointage \gset

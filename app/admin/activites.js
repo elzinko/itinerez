@@ -139,12 +139,12 @@ const toursPeriode=p=>TOURS.filter(t=>t.date&&t.date>=p.deb&&t.date<=p.fin);
 /** Temps d'une tournée : réel (départ et retour pointés par le chauffeur), sinon estimé d'après l'itinéraire. */
 const tempsTournee=t=>{const r=tempsReel(t);return r!=null?{min:r,reel:true}:{min:duree(seqFaite(t),t),reel:false}};
 /** Kilomètres d'une tournée : relevés au compteur, sinon estimés sur les étapes parcourues (sans celles où le chauffeur n'est pas allé). */
-const kmTournee=t=>{const r=kmReel(t);return r!=null?{km:r,reel:true}:{km:km(seqFaite(t)),reel:false}};
+const kmTournee=t=>{const r=kmReel(t);return r!=null?{km:r,reel:true}:{km:km(seqFaite(t))+kmRetours(t),reel:false}};
 function bilanPeriode(p){const ts=toursPeriode(p),pr=new Set(ts.map(t=>t.id));
- const r={tours:ts.length,finies:0,ok:0,ko:0,sautes:0,arrets:0,km:0,min:0,reels:0,kmReels:0,co2:0,gain:0,gainCo2:0,photos:PREUVES.filter(x=>pr.has(x.tournee_id)).length,ch:{},ty:{},cam:{}};
+ const r={tours:ts.length,finies:0,ok:0,ko:0,sautes:0,retours:0,arrets:0,km:0,min:0,reels:0,kmReels:0,co2:0,gain:0,gainCo2:0,photos:PREUVES.filter(x=>pr.has(x.tournee_id)).length,ch:{},ty:{},cam:{}};
  const ligne=(o,k,nom)=>o[k]=o[k]||{nom,tours:0,ok:0,ko:0,sautes:0,km:0,min:0,reels:0,kmReels:0,co2:0,sommes:{}};
  ts.forEach(t=>{const kt=kmTournee(t),km_=kt.km,tp=tempsTournee(t),mn=tp.min,f=co2Km(t),ok=t.ids.filter(i=>t.st[i]==="ok"),ko=t.ids.filter(i=>t.st[i]==="ko"),sa=t.ids.filter(i=>t.st[i]==="saute").length;
-  r.km+=km_;r.min+=mn;if(tp.reel)r.reels++;if(kt.reel)r.kmReels++;r.sautes+=sa;r.co2+=km_*f;r.ok+=ok.length;r.ko+=ko.length;r.arrets+=t.ids.length;if(statut(t)[0]==="Terminée")r.finies++;
+  r.km+=km_;r.min+=mn;if(tp.reel)r.reels++;if(kt.reel)r.kmReels++;r.sautes+=sa;r.retours+=retoursDe(t).length;r.co2+=km_*f;r.ok+=ok.length;r.ko+=ko.length;r.arrets+=t.ids.length;if(statut(t)[0]==="Terminée")r.finies++;
   if(t.gain){r.gain+=t.gain;r.gainCo2+=t.gain*f}
   [[r.ch,t.ch||"-",CHn(t.ch)],[r.cam,t.cam||"-",CAMn(t.cam)]].forEach(([o,k,n])=>{const l=ligne(o,k,n);l.tours++;l.ok+=ok.length;l.ko+=ko.length;l.sautes+=sa;l.km+=km_;l.min+=mn;if(tp.reel)l.reels++;if(kt.reel)l.kmReels++;l.co2+=km_*f});
   // Par type : celui de la fiche, sinon celui de la tournée. Les champs « nombre » sont additionnés sur les arrêts faits.
@@ -168,6 +168,7 @@ function bilan(){const p=periodeBilan(),r=bilanPeriode(p),kg=x=>x>=1000?nb(x/100
   <div class="stat"><b>${nb(r.km)}</b><span>km parcourus · ${detailReels(r.kmReels,r.tours,"km")}</span></div>
   <div class="stat"><b>${fdur(r.min)}</b><span>Temps de tournée · ${detailReels(r.reels,r.tours)}</span></div>
   <div class="stat"><b>${kg(r.co2)}</b><span>CO2 émis (estimé)</span></div>
+  ${r.retours?`<div class="stat"><b>${r.retours}</b><span>Retour${r.retours>1?"s":""} au dépôt imprévu${r.retours>1?"s":""}</span></div>`:""}
   <div class="stat"><b>${nb(r.gain)} km</b><span>Économisés par l'ordre calculé${r.gainCo2?` · ${kg(r.gainCo2)} de CO2 évités`:""}</span></div>
   <div class="stat"><b>${r.photos}</b><span>Photos de preuve</span></div></div>
   <p class="small muted">Kilomètres économisés : écart entre l'ordre de saisie des clients et l'ordre calculé, à vol d'oiseau, enregistré à chaque calcul de tournée. Facteurs CO2 indicatifs : ${String(CO2_KM.leger).replace(".",",")} kg/km (utilitaire), ${String(CO2_KM.lourd).replace(".",",")} kg/km (porteur).</p></div>
@@ -244,7 +245,7 @@ function syntheseAdmin(){const t=T(S.synthId);if(!t)return `<div class="empty">T
  <header class="between"><div><p class="small muted" style="margin:0">${esc(COMPTE.entreprise.nom)}</p><h2>Fiche de synthèse</h2><p style="margin:0"><b>${esc(tName(t))}</b>${y?` · ${esc(y.nom)}`:""} · ${t.date?new Date(t.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"non datée"}</p></div><span class="chip ${statut(t)[1]}">${statut(t)[0]}</span></header>
  <div class="sgrid">
   <div><h3>Équipe</h3><p>${equipe(t).map(esc).join(", ")}<br>Véhicule : <b>${esc(CAMn(t.cam))}</b>${dh?`<br>Déchetterie : <b>${esc(dh.nom)}</b>`:""}</p></div>
-  <div><h3>Horaires</h3><p>Départ prévu : ${t.depart||DEPART_DEFAUT}<br>Parti : <b>${hm(t.parti)}</b> · rentré : <b>${hm(t.rentre)}</b><br>Durée : <b>${fdur(tp.min)}</b> ${tp.reel?"(réelle)":"(estimée)"}</p></div>
+  <div><h3>Horaires</h3><p>Départ prévu : ${t.depart||DEPART_DEFAUT}<br>Parti : <b>${hm(t.parti)}</b> · rentré : <b>${hm(t.rentre)}</b><br>Durée : <b>${fdur(tp.min)}</b> ${tp.reel?"(réelle)":"(estimée)"}${retoursDe(t).length?`<br>Retours au dépôt imprévus : ${retoursDe(t).map(r=>`<b>${esc(retourLisible(r))}</b>`).join(" ; ")}`:""}</p></div>
   <div><h3>Kilomètres</h3><p>Compteur : ${t.kmDep!=null?nb(t.kmDep):"—"} → ${t.kmRet!=null?nb(t.kmRet):"—"}<br><b>${nb(kt.km)} km</b> ${kt.reel?"(au compteur)":"(estimés)"}</p></div>
   <div><h3>Étapes</h3><p>${s.faits.length} faite${s.faits.length>1?"s":""} · ${s.pasFaits.length} pas faite${s.pasFaits.length>1?"s":""} · ${s.sautes.length} pas allé${s.sautes.length>1?"s":""}${s.restants.length?` · ${s.restants.length} non traitée${s.restants.length>1?"s":""}`:""}</p></div>
  </div>
