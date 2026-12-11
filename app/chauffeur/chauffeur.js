@@ -8,7 +8,7 @@ function render(){
  $("#sub").textContent=S.me?`${S.entNom?S.entNom+" · ":""}${CHn(S.me)}`:"Appli chauffeur";
  $("#topR").innerHTML=S.me?`<button class="btn ghost sm" data-act="logout">${I.out}Sortir</button>`:"";
  $("#main").innerHTML=!sb?`<div class="empty">Service pas encore configuré.</div>`:!S.me?(S.jeton&&!S.charge?`<div class="empty">Chargement…</div>`:login()):CT()?(S.synth?synthView():tourView()):S.past?pastView():home();
- $("#bottom").innerHTML=S.me&&CT()&&!S.synth&&S.mode==="un"&&seq(CT()).length?dock():"";
+ $("#bottom").innerHTML=S.me&&CT()&&!S.synth&&S.mode==="un"&&seq(CT()).length&&!(CT().pointe&&!CT().parti)?dock():"";
  monterCartes();
 }
 function login(){
@@ -44,7 +44,7 @@ function tourView(){
  t.i=Math.min(Math.max(0,t.i||0),seq(t).length-1);const i=t.i,f=G(seq(t)[i]),st=t.st[f.id],done=Object.keys(t.st).length;
  const head=`<div class="between"><button class="btn ghost sm" style="padding-left:2px" data-act="home">← Mes tournées</button><span class="small muted" style="text-align:right">${longDate(t.date)}</span></div>
  <div class="crew">${I.truck}<span><b>${esc(CAMn(t.cam))}</b></span>${I.users}<span><b>${equipe(t).map(esc).join("</b>, <b>")}</b></span></div>
- ${blocChargement(t)}${blocDepart(t)}${blocImprevu(t)}
+ ${blocChargement(t)}${blocDepart(t)}${blocImprevu(t)}${popupCharge(t)}
  <div class="seg" role="group" aria-label="Affichage"><button data-act="mode" data-m="un" aria-pressed="${S.mode==="un"}">Un par un</button><button data-act="mode" data-m="tout" aria-pressed="${S.mode==="tout"}">Parcours</button></div>`;
  if(S.mode==="tout")return `${head}
  <div class="between"><span class="mono small muted">${t.ids.length} CLIENTS${t.dech?" + DÉCHETTERIE":""} · ${nb(km(seqFaite(t)))} KM</span><span class="mono small muted">${done} traité${done>1?"s":""} sur ${seq(t).length}</span></div>
@@ -53,6 +53,7 @@ function tourView(){
  <ul class="steps">${seq(t).map((id,j)=>{const g=G(id),s=t.st[id];return `<li class="${j===i?"here":""}"><span class="k ${stCl(s)||(j===i?"cur":"")}">${j+1}</span><button class="go" data-act="goto" data-i="${j}"><b>${esc(fullName(g))}</b><span>${s==="saute"?`<b>Pas allé</b>${t.motifs[id]?" · "+esc(t.motifs[id]):""} · `:""}${esc(g.adr)}, ${esc(g.ville)}</span></button><span class="qa"><button class="y" aria-label="Fait" aria-pressed="${s==="ok"}" data-act="mark" data-id="${id}" data-v="ok">${I.check}</button><button class="n" aria-label="Pas fait" aria-pressed="${s==="ko"}" data-act="mark" data-id="${id}" data-v="ko">${I.x}</button></span></li>`}).join("")}</ul>
  ${blocRetour(t)}
  <p class="note">Touchez un client pour le repérer sur la carte. « Un par un » ouvre sa fiche. ✓ et ✗ se corrigent à tout moment.</p>`;
+ if(t.pointe&&!t.parti)return `${head}<div class="empty">La première fiche s'affichera quand vous toucherez « Je pars ».<br><span class="small">${seq(t).length} arrêt${seq(t).length>1?"s":""} prévu${seq(t).length>1?"s":""}. « Parcours » montre la liste et la carte.</span></div>`;
  return `${head}<div class="between"><span class="mono small muted">ÉTAPE ${i+1} / ${seq(t).length}</span><span class="mono small muted">${done} traitée${done>1?"s":""} sur ${seq(t).length}</span></div>
  ${progBar(t,i)}
  <div class="map" style="height:200px">${mapSVG(seq(t),{h:200,st:t.st,cur:i,act:"goto",fitCur:true})}</div>
@@ -113,6 +114,14 @@ function blocChargement(t){const ch=chargement(t),l=ch.filter(e=>e.sens==="l"),r
  return `<details class="card charge" ${!t.parti&&!fini?"open":""}><summary><b>${I.truck} Chargement</b> <span class="chip ${fini?"ok":"warn"}">${fini?"tout est chargé":`${n}/${l.length} chargé${n>1?"s":""}`}</span>${att?' <span class="small muted">en attente d\'envoi</span>':""}</summary>
   ${l.length?`<p class="small muted" style="margin:4px 0">Cochez chaque article une fois dans le camion.</p><ul class="charge-l">${l.map(e=>`<li><label><input type="checkbox" data-charge="${esc(e.k)}" ${c[e.k]?"checked":""}><span><b class="mono">${qteCharge(e)}</b> × <b>${esc(e.a)}</b>${e.inconnu?` <span class="chip warn">quantité à vérifier avec le bureau</span>`:""}<br><span class="small muted">${e.clients.map(x=>`${esc(nom(x))} (${x.q==null?"?":nb(x.q)})`).join(", ")}</span></span></label></li>`).join("")}</ul>`:""}
   ${r.length?`<p class="small" style="margin:8px 0 0"><b>À reprendre, place à garder :</b> ${r.map(e=>`${qteCharge(e)} × ${esc(e.a)}`).join(", ")}</p>`:""}</details>`}
+/* Départ avec du matériel pas coché : fenêtre qui liste ce qui manque ; on peut partir quand même. */
+function popupCharge(t){if(S.confCharge!==t.id)return"";const m=manqueCharge(t);if(!m.length)return"";
+ return `<div class="voile" role="dialog" aria-modal="true" aria-labelledby="pc-t"><div class="card voile-in">
+  <h3 id="pc-t">${I.warn} Tout n'est pas chargé</h3>
+  <p class="small muted" style="margin:0">Pas encore coché au chargement :</p>
+  <ul class="charge-l">${m.map(e=>`<li><b class="mono">${qteCharge(e)}</b> × <b>${esc(e.a)}</b></li>`).join("")}</ul>
+  <div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="fermerCharge">Revoir le chargement</button><button class="btn pri" data-act="pointer" data-q="depart" data-force="1">Partir quand même</button></div>
+ </div></div>`}
 function blocDepart(t){if(!t.pointe)return"";
  if(t.parti)return `<p class="small muted pointage">${I.clock}<span>Parti du dépôt à <b>${heureDe(t.parti)}</b>${t.kmDep!=null?` · compteur <b>${nb(t.kmDep)} km</b>`:""}${enAttenteP(t,"depart")?" · en attente d'envoi":""}</span></p>
   ${(t.kmDep==null||S.corrDep===t.id)&&!t.rentre?`<div class="pointer petit">${champCompteur("depart",t.kmDep??t.compteur,null)}<button class="btn" data-act="pointer" data-q="depart">Noter</button></div>`
@@ -261,11 +270,14 @@ document.addEventListener("click",async e=>{
    // Plus bas que le dernier relevé du véhicule : accepté après confirmation (le relevé précédent était peut-être faux).
    if(k!=null&&q==="depart"&&t.compteur!=null&&k<t.compteur&&S.confCpt!==t.id+":"+k){S.confCpt=t.id+":"+k;toast(`Plus bas que le dernier relevé de ce véhicule (${nb(t.compteur)} km). Touchez encore pour confirmer.`,5000);return}
    // Matériel pas coché au chargement : on le rappelle avant de partir (deuxième touche pour partir quand même).
-   if(q==="depart"&&!efface&&!t.parti){const m=manqueCharge(t);if(m.length&&S.confCharge!==t.id){S.confCharge=t.id;toast(`Pas encore coché au chargement : ${m.map(e=>`${qteCharge(e)} × ${e.a}`).join(", ")}. Touchez encore « Je pars » pour partir quand même.`,7000);return}}
-   S.confCharge=null;
+   if(q==="depart"&&!efface&&!t.parti){
+    if(el.dataset.force==="1"){if(S.cptAttente!=null)k=S.cptAttente}
+    else{const m=manqueCharge(t);if(m.length){S.confCharge=t.id;S.cptAttente=k;render();return}}}
+   S.confCharge=null;S.cptAttente=null;
    S.confCpt=null;if(q==="depart")S.corrDep=null;
    const deja=q==="depart"?t.parti:t.rentre,le=efface?null:(deja||new Date().toISOString());pointer(t,q,le,efface?null:k);
    toast(efface?(q==="retour"?"Retour annulé":"Départ annulé"):deja?"Compteur noté":q==="retour"?`Retour au dépôt noté à ${heureDe(le)}`:`Départ noté à ${heureDe(le)}`);render();break}
+  case "fermerCharge":S.confCharge=null;S.cptAttente=null;render();document.querySelector(".charge")?.scrollIntoView({behavior:"smooth",block:"start"});break;
   case "imprevu":S.imprevu=el.dataset.v==="0"?null:t.id;render();break;
   case "partDepot":{const m=$("#imp-motif")?.value||"",d=($("#imp-detail")?.value||"").trim(),faits=seq(t).filter(id=>t.st[id]);
    t.retours=[...retoursDe(t),{le:new Date().toISOString(),motif:[m,d].filter(Boolean).join(" : ")||"Autre",apres:faits[faits.length-1]||null}];S.imprevu=null;noterRetours(t);toast("Retour au dépôt noté");render();break}
