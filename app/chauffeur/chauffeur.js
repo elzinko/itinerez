@@ -124,7 +124,7 @@ function voletsArret(t,f,st){const court=t.pointe&&t.parti&&!t.rentre;const out=
    :court?"":`<button class="btn ghost sm" style="align-self:flex-start" data-act="sautOui" data-id="${esc(f.id)}">${I.next}Je n'y vais pas</button>`:""}
   ${t.parti&&!t.rentre&&aPos(f)?(()=>{const j=seq(t).indexOf(f.id),pr=j>0?G(seq(t)[j-1]):null,de=pr&&aPos(pr)?pr:DEPOT;
    return aPos(de)?`<div class="map troncon">${mapSVG([f.id],{h:"t",cur:0,no:j+1,st:t.st,depuis:de,depuisNo:j})}</div>`:""})():""}`});
- const saisie=(liste,titre)=>({titre,fait:liste.every(fait),html:`<div class="champs-saisie">${liste.map(c=>saisieChamp(c,d[c.id],"cx-")).join("")}</div>
+ const saisie=(liste,titre)=>({titre,fait:liste.every(fait),html:`<div class="champs-saisie">${liste.map(c=>c.type==="materiel"?saisieMatCh(c,prevu[c.id],sx[c.id]):saisieChamp(c,d[c.id],"cx-")).join("")}</div>
 `,save:`<button class="btn sm${att?"":" pri"}" data-act="saveDonnees" data-id="${esc(f.id)}">${I.check}${att?"En attente":"Enregistrer"}</button>`});
  if(st!=="saute"){if(mat.length)out.push(saisie(mat,"Matériel"));if(autres.length)out.push(saisie(autres,"Sur place"));
   if(S.base12){const ph=blocPhoto(t,f.id)+(f.isDech?"":blocDoc(t,f.id));if(ph.trim())out.push({titre:"Photos",fait:!!(t.preuves||{})[f.id],html:ph})}}
@@ -137,7 +137,7 @@ function blocChamps(t,f){const cs=champsDe(f.type_id||t.type);if(!cs.length)retu
  const prevu=f.donnees||{},vus=cs.filter(c=>c.qui==="voit"&&!vide(prevu[c.id])),aRemplir=cs.filter(champAFaire),att=fileDonnees().some(x=>x.t===t.id&&x.f===f.id);
  return `${vus.length?`<dl class="champs-ch">${vus.map(c=>`<div><dt>${esc(c.libelle)}${c.type==="materiel"?" prévu":""}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
  ${aRemplir.length?`<details class="a-remplir" ${aRemplir.some(c=>!fait(c))?"open":""}><summary>À remplir sur place${aRemplir.every(fait)?" · rempli":""}</summary>
-  <div class="champs-saisie">${aRemplir.map(c=>saisieChamp(c,d[c.id],"cx-")).join("")}</div>
+  <div class="champs-saisie">${aRemplir.map(c=>c.type==="materiel"?saisieMatCh(c,prevu[c.id],sx[c.id]):saisieChamp(c,d[c.id],"cx-")).join("")}</div>
   <button class="btn pri full" data-act="saveDonnees" data-id="${esc(f.id)}">${I.check}Enregistrer${att?" (en attente d'envoi)":""}</button></details>`:""}`}
 let envoiDonnees=false;
 async function viderDonnees(){if(envoiDonnees||!S.jeton||!sb)return;envoiDonnees=true;
@@ -371,3 +371,49 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState!==
  if(Date.now()<choixFichierJusqua){const t0=Date.now(),att=setInterval(()=>{if(Date.now()>=choixFichierJusqua||Date.now()-t0>120000){clearInterval(att);if(!S.creation)go()}},500)}else go()});
 setInterval(()=>{if(document.visibilityState==="visible"&&S.jeton&&!CT())charger()},120000);
 render();if(S.jeton){vider().then(charger);viderPhotos();viderDonnees();viderPointages()}else S.charge=true;
+
+/* ---------- matériel sur place, version chauffeur ----------
+   Juste le nécessaire : une ligne par article prévu (quantité faite, jamais plus que le prévu pour une livraison,
+   puisque le camion n'a chargé que ça) et ses numéros. Une reprise en plus ou un écart passent par un bouton qui ouvre une fenêtre.
+   Même structure de lignes que la saisie complète (.matl), lue par lireMateriel. */
+const I_REPRISE=sv('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>');
+function ligneMatCh(x,max,extra){const sel=x.q==null?"":x.q;
+ const qte=max!=null?`<select class="mat-q" aria-label="Quantité">${Array.from({length:max+1},(_,k)=>max-k).map(k=>`<option ${+sel===k?"selected":""}>${k}</option>`).join("")}</select>`
+  :`<input type="text" class="mat-q" inputmode="numeric" value="${esc(sel)}" placeholder="Qté" aria-label="Quantité">`;
+ return `<div class="matl ch${extra?" extra":""}">${qte}<span class="mat-lib"><b>${esc(x.a)}</b><small>${extra?"reprise en plus":x.sens==="r"?"à reprendre":"à livrer"}${max!=null&&!extra?` · prévu ${max}`:""}</small></span>
+ ${extra?`<button type="button" class="btn ghost sm" data-mc="del" aria-label="Retirer">${I.x}</button>`:"<span></span>"}
+ <input type="hidden" class="mat-a" value="${esc(x.a)}"><input type="hidden" class="mat-s" value="${x.sens}">
+ <input type="text" class="mat-n" value="${esc(x.n||"")}" placeholder="N° bac (n° étiquette)" aria-label="Numéros des bacs" autocomplete="off"></div>`}
+function saisieMatCh(c,prevu,fait){const id="cx-"+c.id,pv=lignesMat(prevu).filter(x=>x.a),fv=estRealise(fait)?fait:null,fl=fv?lignesMat(fv):[],r=fv||{};
+ const pris=new Set();const lignes=pv.map(x=>{const j=fl.findIndex((y,k)=>!pris.has(k)&&cleCharge(y)===cleCharge(x));if(j>=0)pris.add(j);
+  const y=j>=0?fl[j]:null;return ligneMatCh({...x,q:y?y.q:x.q,n:y&&y.n||""},x.q,false)});
+ const extras=fl.filter((y,k)=>!pris.has(k)&&y.a).map(y=>ligneMatCh(y,null,true));
+ const dl=(c.options||[]).length?id+"-cat":"";
+ return `<div class="f mat ch" id="${id}" data-num="1">${dl?`<datalist id="${dl}">${c.options.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`:""}
+ <div class="matls">${lignes.join("")}${extras.join("")}${!pv.length&&!extras.length?`<p class="small muted" style="margin:0">Rien de prévu sur le bon.</p>`:""}</div>
+ <input type="checkbox" class="mat-etiq" hidden ${r.etiq?"checked":""}><input type="hidden" class="mat-note" value="${esc(r.note||"")}">
+ <div class="row mat-actions"><button type="button" class="btn sm" data-mc="reprise">${I_REPRISE}Reprise</button><button type="button" class="btn sm ghost" data-mc="note">${I.pen}${r.note||r.etiq?"Remarque ✓":"Remarque"}</button></div>
+ <div class="mc-voile" hidden></div></div>`}
+function fenetreMat(box,quoi){const v=box.querySelector(".mc-voile"),dl=box.querySelector("datalist")?.id||"";v.hidden=false;
+ v.innerHTML=quoi==="reprise"?`<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${I_REPRISE} Reprise en plus</h3>
+  <p class="small muted" style="margin:0">Un bac ou un composteur repris alors que le bon ne le prévoyait pas.</p>
+  <div class="two"><label class="f">Quantité<input type="text" class="rp-q" inputmode="numeric" value="1"></label><label class="f">Article<input type="text" class="rp-a" ${dl?`list="${dl}"`:""} autocomplete="off" placeholder="ex. BAC 240 OM"></label></div>
+  <label class="f">N° bac (n° étiquette)<input type="text" class="rp-n" autocomplete="off"></label>
+  <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn" data-mc="fermer">Annuler</button><button type="button" class="btn pri" data-mc="ajouter">Ajouter</button></div></div></div>`
+ :`<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${I.pen} Remarque</h3>
+  <label class="f ck"><input type="checkbox" class="rq-e" ${box.querySelector(".mat-etiq").checked?"checked":""}> Étiquette d'adresse corrigée sur place</label>
+  <label class="f">Écart ou remarque<textarea class="rq-n" maxlength="300" placeholder="ex. ancien bac HS repris, client absent">${esc(box.querySelector(".mat-note").value)}</textarea></label>
+  <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn" data-mc="fermer">Annuler</button><button type="button" class="btn pri" data-mc="noter">OK</button></div></div></div>`;
+ setTimeout(()=>v.querySelector(quoi==="reprise"?".rp-a":".rq-n")?.focus(),0)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mc]");if(!b)return;const box=b.closest(".mat.ch");if(!box)return;e.preventDefault();
+ const v=box.querySelector(".mc-voile"),fermer=()=>{v.hidden=true;v.innerHTML=""};
+ switch(b.dataset.mc){
+  case "reprise":case "note":fenetreMat(box,b.dataset.mc);break;
+  case "fermer":fermer();break;
+  case "del":b.closest(".matl").remove();break;
+  case "ajouter":{const a=v.querySelector(".rp-a").value.trim(),q=parseFloat(v.querySelector(".rp-q").value.replace(",","."));
+   if(!a){toast("Indiquez l'article repris.");v.querySelector(".rp-a").focus();return}
+   box.querySelector(".matls").insertAdjacentHTML("beforeend",ligneMatCh({a,q:Number.isFinite(q)?q:1,sens:"r",n:v.querySelector(".rp-n").value.trim()},null,true));
+   box.querySelector(".matls>p")?.remove();fermer();toast("Reprise ajoutée : touchez « Enregistrer »");break}
+  case "noter":{box.querySelector(".mat-etiq").checked=v.querySelector(".rq-e").checked;box.querySelector(".mat-note").value=v.querySelector(".rq-n").value.trim();
+   const n=box.querySelector('[data-mc="note"]');n.innerHTML=I.pen+(box.querySelector(".mat-note").value||box.querySelector(".mat-etiq").checked?"Remarque ✓":"Remarque");fermer();break}}});

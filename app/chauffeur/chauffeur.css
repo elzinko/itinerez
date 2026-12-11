@@ -111,3 +111,12 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .stepcard.plein .volet-nav{margin-top:auto}
 .stepcard:not(.plein) .volet-corps{display:contents}
 .map.troncon{flex:1 1 0;min-height:150px}
+.mat.ch .matl.ch{display:grid;grid-template-columns:4.6em minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.mat.ch .matl.ch .mat-n{grid-column:1/4}
+.mat.ch .mat-lib{display:flex;flex-direction:column;line-height:1.2;min-width:0}.mat.ch .mat-lib small{color:var(--muted);font-size:.8rem}
+.mat.ch .matl.extra .mat-lib b{color:var(--signal)}
+.mat.ch .mat-actions{gap:8px;flex-wrap:wrap}
+.stepcard .mat.ch .matl.ch{grid-template-columns:4.6em minmax(0,1fr) auto}
+.stepcard .mat.ch .matl .mat-q{grid-column:1;grid-row:1}.stepcard .mat.ch .matl .mat-lib{grid-column:2;grid-row:1}
+.stepcard .mat.ch .matl .mat-n{grid-column:1/4;grid-row:2}
+.stepcard .mat.ch .matl [data-mc=del]{grid-column:3;grid-row:1}
