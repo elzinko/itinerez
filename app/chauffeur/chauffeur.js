@@ -503,13 +503,17 @@ function partsArret(t,f){const cs=f.isDech?[]:champsDe(f.type_id||t.type),sx=(t.
 function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,reste,P}=A;
  const prevuMat=mat.flatMap(c=>lignesMat(prevu[c.id]).filter(x=>x.a));
  const j=seq(t).indexOf(f.id),pr=j>0?G(seq(t)[j-1]):null,de=pr&&aPos(pr)?pr:DEPOT;
+ /* Pastille : nombre d'articles à livrer ou reprendre (quantité inconnue comptée pour 1). */
+ const somme=k=>prevuMat.filter(x=>x.sens===k).reduce((n,x)=>n+(x.q==null?1:Number(x.q)||0),0),nL=somme("l"),nR=somme("r"),nbInter=nL+nR;
+ const titreInter=[nL?nL+" à livrer":"",nR?nR+" à reprendre":""].filter(Boolean).join(", ");
  /* Avant d'y aller : le strict minimum (quoi, où) et la carte entière. La fiche complète s'ouvre avec « S'y rendre ». */
  return `<div class="stepcard ${stCl(st)}${court?" plein":""}">
-  <div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
+  <div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}${nbInter?`<span class="pastille" title="${esc(titreInter)}">${nbInter}</span>`:""}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
   <div class="volet-corps">
   ${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}
   ${st==="saute"||st==="ko"?`<p class="small" style="margin:0;color:var(--bad)"><b>${st==="saute"?"Pas allé":"Pas fait"}</b>${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}</p>`:""}
   <p style="color:var(--ink);margin:0;font-weight:600">${I.pin||""}${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
+  <div class="two">${f.tel?`<a class="btn call" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}Appeler</a>`:`<span></span>`}<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}S'y rendre</a></div>
   ${aPos(f)&&aPos(de)&&(t.parti||!t.pointe)?`<div class="map troncon">${mapSVG([f.id],{h:"t",cur:0,no:j+1,st:t.st,depuis:de,depuisNo:j})}</div>`:""}
   </div>
  </div>${ficheClient(t,f,st,A)}${fenetreArret(t,f,A)}`}

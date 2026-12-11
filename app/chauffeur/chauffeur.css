@@ -143,3 +143,6 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .parcours-dep{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 300px);min-height:360px}
 .mini-arrets{margin:0;padding:0;list-style:none;overflow:auto;max-height:38%;font-size:.9rem;display:flex;flex-direction:column;gap:2px}
 .mini-arrets b{display:inline-block;min-width:1.6em;font-family:var(--f-mono)}
+
+.pastille{display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 .4em;margin-left:.45em;border-radius:999px;background:var(--sp);color:var(--sp-ink);font-size:.8em;font-weight:700;vertical-align:middle;line-height:1}
+.stepcard.plein .two{flex:none}
