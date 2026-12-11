@@ -182,7 +182,8 @@ function champsDepuisTexte(texte,champs){const out={};if(!champs||!champs.length
  const etiq=c=>[c.libelle,...String(c.alias||"").split(",")].map(x=>minAccent(x).trim()).filter(x=>x.length>=2);
  const toutes=champs.flatMap(etiq);
  // Les champs remplis par le chauffeur sont souvent manuscrits : on ne les lit pas (risque de valeurs fausses).
- for(const c of champs){if(c.type==="case"||c.type==="multiple"||c.qui==="remplit")continue;
+ for(const c of champs){if(c.type==="materiel"&&c.qui!=="remplit"){const m=materielDepuisTexte(texte,c.options);if(m.length)out[c.id]=m;continue}
+  if(c.type==="case"||c.type==="multiple"||c.qui==="remplit")continue;
   for(const e of etiq(c)){let trouve=false;
    for(let i=0;i<lignes.length&&!trouve;i++){const k=nl[i].indexOf(e);if(k<0)continue;
     if(k>0&&/[a-z0-9]/.test(nl[i][k-1]))continue;  // « nom » dans « prénom »
@@ -194,6 +195,34 @@ function champsDepuisTexte(texte,champs){const out={};if(!champs||!champs.length
     if(!v&&lignes[i+1]&&c.type!=="choix"&&!/:/.test(lignes[i+1])&&!toutes.some(x=>nl[i+1].includes(x)))v=lignes[i+1];  // valeur sous l'intitulé
     const x=valeurChamp(c,v,lignes[i]);if(x!==""&&x!=null){out[c.id]=x;trouve=true}}
    if(trouve)break}}
+ return out}
+
+/* ---------- matériel d'un bon (livraison / reprise) ----------
+   Sous un titre seul sur sa ligne (« Livraison », « Reprise »…), chaque ligne « quantité article » devient une ligne de matériel.
+   Une ligne d'article sans quantité est gardée avec une quantité inconnue (à vérifier). Le texte manuscrit écrit à côté
+   (numéros de bacs) est coupé au premier grand blanc. L'article est rapproché du catalogue de l'entreprise s'il y figure. */
+const compact=s=>minAccent(s).replace(/[^a-z0-9]/g,"");
+const MAT_TITRES=[[/^(livraisons?|a livrer|livrer|depot|mise en place|dotation)$/,"l"],[/^(reprises?|a reprendre|reprendre|retraits?|recuperations?|enlevements?|echanges? retour)$/,"r"]];
+const MAT_FIN=/(cout d.?intervention|actions? faites?|reste a faire|observations?|signature|total|montant|n° ?fiche|nom\s*:)/;
+const MAT_MOT=/\b(bacs?|composteurs?|bio ?seaux?|seaux?|conteneurs?|couvercles?|roues?|cuves?|sacs?|caissettes?|lombricomposteurs?|kits?)\b/;
+function materielDepuisTexte(texte,catalogue){const out=[];let sens=null,vus=0;
+ const cat=(catalogue||[]).map(a=>({a,k:compact(a)})).filter(x=>x.k).sort((x,y)=>y.k.length-x.k.length);
+ const article=t=>{const k=compact(t);const c=cat.find(x=>k.startsWith(x.k)||k===x.k);if(c)return c.a;
+  const p=propre(t.split(/\s{3,}|\s[(/|]/)[0]);return p.length>=2?p:""};
+ for(const brut of String(texte||"").replace(/\r/g,"").split("\n")){
+  // Bord de page ou trait de stylo lu comme « | », « {1 », « f1 » devant la ligne : retiré.
+  const l=brut.replace(/^\s*\S{1,3}\s{3,}(?=\S)/,"").replace(/^[\s|!;:.)\]{}(\[]+/,"").trimEnd(),n=minAccent(l).replace(/[\s:.\-]+$/,"").trim();
+  if(!n)continue;
+  const tete=minAccent(l.split(/\s{2,}/)[0]).replace(/[\s:.\-]+$/,"").trim();
+  const titre=MAT_TITRES.find(([re])=>re.test(tete));if(titre){sens=titre[1];vus=0;continue}
+  if(!sens)continue;
+  if(MAT_FIN.test(n)){sens=null;continue}
+  if(++vus>12){sens=null;continue}
+  const m=/^(\d{1,3})\s*[x×]?\s+(.+)$/.exec(l);
+  if(m&&/[a-zà-ÿ]{2}/i.test(m[2])){const a=article(m[2]);if(a)out.push({a,q:+m[1],sens});continue}
+  // Article sans quantité devant : reconnu par le catalogue ou un mot de matériel, avec un chiffre (contenance).
+  const k=compact(l.split(/\s{3,}/)[0]);
+  if(cat.some(x=>k.startsWith(x.k))||(MAT_MOT.test(minAccent(l))&&/\d/.test(l)))out.push({a:article(l),q:null,sens})}
  return out}
 
 /* ---------- Excel / CSV ---------- */
@@ -300,4 +329,4 @@ async function lireDocument(f,nom,maj){let pages=[];
  return pages.filter(t=>t&&t.trim().length>10).map(t=>({...(typeof blank==="function"?blank():{}),...ficheDepuisTexte(t),_texte:t}))}
 const requeteAdresse=p=>[p.adr,[p.cp,p.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
-if(typeof module!=="undefined")module.exports={ficheDepuisTexte,champsDepuisTexte,colonneDevinee,lignesVersFiches,normTel,cleTel};
+if(typeof module!=="undefined")module.exports={ficheDepuisTexte,champsDepuisTexte,materielDepuisTexte,colonneDevinee,lignesVersFiches,normTel,cleTel};

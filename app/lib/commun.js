@@ -105,7 +105,7 @@ function arretMin(id,t){const g=G(id);if(!g)return 0;if(g.isDech)return DECH_MIN
 const typeChip=(id,court)=>{const y=TY(id);return y?`<span class="chip ty" style="--ty:${esc(y.couleur)}" title="${esc(y.nom)}"><i></i>${court?"":esc(y.nom)}</span>`:""};
 /* Champs propres à un type : { id, libelle, type, options[], unite, qui, alias }.
    qui : « bureau » (jamais montré au chauffeur), « voit » (montré), « remplit » (saisi par le chauffeur sur place). */
-const TYPES_CHAMP=[["texte","Texte"],["long","Texte long"],["nombre","Nombre"],["date","Date"],["heure","Heure"],["case","Case à cocher"],["choix","Choix dans une liste"],["multiple","Plusieurs choix"],["telephone","Téléphone"],["email","E-mail"]];
+const TYPES_CHAMP=[["texte","Texte"],["long","Texte long"],["nombre","Nombre"],["date","Date"],["heure","Heure"],["case","Case à cocher"],["choix","Choix dans une liste"],["multiple","Plusieurs choix"],["telephone","Téléphone"],["email","E-mail"],["materiel","Matériel à livrer ou reprendre"]];
 const QUI_CHAMP=[["bureau","Bureau seulement"],["voit","Montré au chauffeur"],["remplit","Rempli par le chauffeur"]];
 const champsDe=typeId=>{const y=TY(typeId);return y&&Array.isArray(y.champs)?y.champs:[]};
 /** Valeurs d'un passage : champs du bureau et montrés au chauffeur (sur la fiche), champs « remplit » saisis pendant cette tournée. */
@@ -125,9 +125,11 @@ const valUnite=e=>`${String(Math.round(e.v*100)/100).replace(".",",")}${e.unite?
 const vide=v=>v==null||v===""||v===false||(Array.isArray(v)&&!v.length);
 function valeurLisible(c,v){if(vide(v))return"";
  if(c.type==="case")return"Oui";if(c.type==="date"){const d=new Date(v+"T12:00:00");return isNaN(d)?String(v):d.toLocaleDateString("fr-FR")}
+ if(c.type==="materiel")return matLisible(v);
  if(c.type==="multiple")return[].concat(v).join(", ");if(c.type==="nombre")return nb(v)+(c.unite?" "+c.unite:"");return String(v)}
 /** Champ de saisie d'un champ de type (id du DOM : préfixe + id du champ). */
 function saisieChamp(c,v,pre){const id=pre+c.id,lab=esc(c.libelle)+(c.unite&&c.type==="nombre"?` (${esc(c.unite)})`:"");
+ if(c.type==="materiel")return saisieMateriel(c,v,id);
  if(c.type==="case")return`<label class="f ck"><input type="checkbox" id="${id}" ${v?"checked":""}> ${esc(c.libelle)}</label>`;
  if(c.type==="choix")return`<label class="f">${lab}<select id="${id}"><option value=""></option>${(c.options||[]).map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select></label>`;
  if(c.type==="multiple")return`<div class="f"><span>${lab}</span><div class="chips">${(c.options||[]).map((o,k)=>`<label class="chip ck"><input type="checkbox" id="${id}-${k}" ${[].concat(v||[]).includes(o)?"checked":""}> ${esc(o)}</label>`).join("")}</div></div>`;
@@ -135,10 +137,41 @@ function saisieChamp(c,v,pre){const id=pre+c.id,lab=esc(c.libelle)+(c.unite&&c.t
  const t={nombre:"text",date:"date",heure:"time",telephone:"tel",email:"email"}[c.type]||"text";
  return`<label class="f">${lab}<input type="${t}" id="${id}" value="${esc(v??"")}" ${c.type==="nombre"?'inputmode="decimal"':""} autocomplete="off"></label>`}
 function lireChamp(c,pre){const id=pre+c.id,e=document.getElementById(id);
+ if(c.type==="materiel")return e?lireMateriel(e):undefined;
  if(c.type==="multiple")return(c.options||[]).filter((o,k)=>document.getElementById(`${id}-${k}`)?.checked);
  if(!e)return undefined;if(c.type==="case")return e.checked;
  if(c.type==="nombre"){const x=parseFloat(String(e.value).replace(/\s/g,"").replace(",","."));return Number.isFinite(x)?x:""}
  return e.value.trim()}
+/* ---------- matériel à livrer ou à reprendre ----------
+   Valeur d'un champ « materiel » : lignes { a: article, q: quantité (null = inconnue), sens: "l" livrer | "r" reprendre }.
+   Les articles proposés sont les options du champ (catalogue de l'entreprise) ; un autre intitulé reste possible. */
+const SENS_MAT={l:"Livrer",r:"Reprendre"};
+const lignesMat=v=>(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==="object").map(x=>({a:String(x.a||"").trim(),q:x.q==null||x.q===""||!Number.isFinite(+x.q)?null:+x.q,sens:x.sens==="r"?"r":"l"}));
+function matLisible(v){const ls=lignesMat(v);if(!ls.length)return"";
+ return["l","r"].map(k=>{const l=ls.filter(x=>x.sens===k);return l.length?`${SENS_MAT[k]} : ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${x.a||"?"}`).join(", ")}`:""}).filter(Boolean).join(" · ")}
+/** Ce qui est douteux sur une liste de matériel : ligne sans quantité ou sans article. */
+const matDouteux=v=>lignesMat(v).filter(x=>x.q==null||!x.a);
+/** Points à vérifier sur une fiche avant de partir : matériel illisible ou incomplet (souvent une erreur sur le bon). */
+function aVerifier(f){const out=[];if(!f||f.isDech)return out;const d=f.donnees||{};
+ champsDe(f.type_id).filter(c=>c.type==="materiel"&&c.qui!=="remplit").forEach(c=>{const v=d[c.id],ls=lignesMat(v);
+  if(!ls.length)out.push(`${c.libelle} : rien de lu sur le bon`);
+  matDouteux(v).forEach(x=>out.push(`${c.libelle} : ${x.a?`quantité manquante pour « ${x.a} »`:`article manquant (quantité ${nb(x.q)})`}`))});
+ return out}
+const chipVerif=f=>{const p=aVerifier(f);return p.length?`<span class="chip warn" title="${esc(p.join("\n"))}">À vérifier</span>`:""};
+function ligneMatHtml(x,dl){return`<div class="matl"><input type="text" class="mat-q" inputmode="numeric" value="${x.q==null?"":esc(x.q)}" placeholder="Qté" aria-label="Quantité">
+ <input type="text" class="mat-a" value="${esc(x.a)}" ${dl?`list="${dl}"`:""} placeholder="Article" aria-label="Article" autocomplete="off">
+ <select class="mat-s" aria-label="Livrer ou reprendre">${Object.entries(SENS_MAT).map(([k,t])=>`<option value="${k}" ${x.sens===k?"selected":""}>${t}</option>`).join("")}</select>
+ <button type="button" class="btn ghost sm" data-mat="del" aria-label="Retirer la ligne">✕</button></div>`}
+function saisieMateriel(c,v,id){const dl=(c.options||[]).length?id+"-cat":"",ls=lignesMat(v);
+ return`<div class="f mat" id="${id}" data-dl="${dl}"><span>${esc(c.libelle)}</span>${dl?`<datalist id="${dl}">${c.options.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`:""}
+ <div class="matls">${(ls.length?ls:[{a:"",q:null,sens:"l"}]).map(x=>ligneMatHtml(x,dl)).join("")}</div>
+ <button type="button" class="btn sm" data-mat="add" style="align-self:flex-start">+ Ajouter un article</button></div>`}
+function lireMateriel(e){return[...e.querySelectorAll(".matl")].map(r=>{const q=parseFloat(String(r.querySelector(".mat-q").value).replace(",","."));
+  return{a:r.querySelector(".mat-a").value.trim(),q:Number.isFinite(q)?q:null,sens:r.querySelector(".mat-s").value==="r"?"r":"l"}}).filter(x=>x.a||x.q!=null)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mat]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();
+ const box=b.closest(".mat");if(!box)return;
+ if(b.dataset.mat==="add"){const sens=[...box.querySelectorAll(".mat-s")].pop()?.value||"l";box.querySelector(".matls").insertAdjacentHTML("beforeend",ligneMatHtml({a:"",q:null,sens},box.dataset.dl));box.querySelector(".matl:last-child .mat-q")?.focus()}
+ else if(b.dataset.mat==="del"){const r=b.closest(".matl");if(box.querySelectorAll(".matl").length>1)r.remove();else r.querySelectorAll("input").forEach(i=>i.value="")}},true);
 const duree=(ids,t)=>minutes(ids)+ids.reduce((s,id)=>s+arretMin(id,t),0);
 
 /* ---------- heures de passage ----------

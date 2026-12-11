@@ -9,12 +9,14 @@ const DEMO=(()=>{try{if(HOTES_PROD.includes(location.hostname))return false;
  return localStorage.getItem("itz-demo")==="1"}catch(e){return false}})();
 
 let DEMO_COURRIEL=null;
+const DEMO_CHAMPS_LIV=[{id:"mat",libelle:"Matériel",type:"materiel",qui:"voit",options:["BAC 140 OM","BAC 240 OM","BAC 500 OM","BAC 660 OM","Composteur 800","Bioseau"]},{id:"colis",libelle:"Nombre de colis",type:"nombre",qui:"bureau"}];
+const DEMO_MAT={f1:[{a:"BAC 500 OM",q:2,sens:"l"},{a:"BAC 660 OM",q:2,sens:"r"}],f4:[{a:"Bioseau",q:30,sens:"l"},{a:"Composteur 800",q:null,sens:"l"}],f7:[{a:"BAC 240 OM",q:1,sens:"l"}]};
 const DEMO_SB=DEMO?(()=>{
  const CLE="itz-demo-db",E="demo-ent",id=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
  const jour=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
  function graine(){
   const ty=[{id:"ty1",nom:"Collecte",descr:"Enlèvement chez le client",couleur:"#2f6fdf",duree:15,archive:false,ordre:0,en_ligne:true,champs:[{id:"vol",libelle:"Volume",type:"nombre",unite:"m³",qui:"remplit",categorie:"Tout-venant"},{id:"etage",libelle:"Étage",type:"choix",options:["Rez-de-chaussée","1er","2e","3e et plus"],qui:"voit",demande:true},{id:"ascenseur",libelle:"Ascenseur",type:"case",qui:"voit",demande:true}]},
-   {id:"ty2",nom:"Livraison",descr:"Dépôt de matériel",couleur:"#1f9d6b",duree:10,archive:false,ordre:1,en_ligne:false,champs:[{id:"colis",libelle:"Nombre de colis",type:"nombre",qui:"bureau"}]}];
+   {id:"ty2",nom:"Livraison",descr:"Dépôt de matériel",couleur:"#1f9d6b",duree:10,archive:false,ordre:1,en_ligne:false,champs:DEMO_CHAMPS_LIV}];
   const lieux=[{id:"l1",nom:"Déchetterie de Vaux-le-Pénil",adr:"Rue des Carouges",cp:"77000",ville:"Vaux-le-Pénil",tel:"",horaires:"",infos:"Présenter le badge à l'entrée.",lat:48.5236,lon:2.6905,tags:["Déchetterie"]},
    {id:"l2",nom:"Déchetterie du Mée-sur-Seine",adr:"Rue de la Lyve",cp:"77350",ville:"Le Mée-sur-Seine",tel:"",horaires:"",infos:"",lat:48.5418,lon:2.6264,tags:["Déchetterie"]},
    {id:"l3",nom:"Entrepôt Nord",adr:"Avenue de l'Europe",cp:"77240",ville:"Vert-Saint-Denis",tel:"",horaires:"",infos:"Quai 2.",lat:48.5662,lon:2.6265,tags:["Point de livraison","Fournisseur"]}];
@@ -22,7 +24,7 @@ const DEMO_SB=DEMO?(()=>{
    ["Petit","Karim","Rue du Général de Gaulle","77350","Le Mée-sur-Seine",48.5330,2.6290],["Robert","Anne","Rue de la Mairie","77310","Saint-Fargeau-Ponthierry",48.5370,2.5480],
    ["Richard","Hugo","Grande Rue","77920","Samois-sur-Seine",48.4520,2.7540],["Durand","Sophie","Rue de Melun","77176","Savigny-le-Temple",48.5740,2.5830],
    ["Moreau","Léa","Rue de la Gare","77240","Cesson",48.5630,2.6020],["Simon","Marc","Place de l'Église","77190","Dammarie-lès-Lys",48.5160,2.6390]]
-   .map(([nom,prenom,adr,cp,ville,lat,lon],i)=>({id:"f"+(i+1),entreprise_id:E,nom,prenom,tel:"06 00 00 00 0"+i,email:"",adr:(i*7+3)+" "+adr,cp,ville,infos:"",notes:"",dech:"l1",lat,lon,cree:new Date(Date.now()-i*864e5).toISOString(),type_id:i%3?"ty1":"ty2",donnees:{}}));
+   .map(([nom,prenom,adr,cp,ville,lat,lon],i)=>({id:"f"+(i+1),entreprise_id:E,nom,prenom,tel:"06 00 00 00 0"+i,email:"",adr:(i*7+3)+" "+adr,cp,ville,infos:"",notes:"",dech:"l1",lat,lon,cree:new Date(Date.now()-i*864e5).toISOString(),type_id:i%3?"ty1":"ty2",donnees:DEMO_MAT["f"+(i+1)]?{mat:DEMO_MAT["f"+(i+1)]}:{}}));
   const dem=(o,j)=>({id:id(),entreprise_id:E,type_id:"ty1",statut:"nouvelle",prenom:"",tel:"",email:"",cp:"",lat:null,lon:null,details:"",souhait:"",donnees:{},motif:"",fiche_id:null,
    passage_date:null,passage_debut:null,passage_fin:null,suivi:(id()+id()).replace(/-/g,""),cree_le:new Date(Date.now()-j*36e5).toISOString(),...o});
   const dems=[dem({nom:"Lefèvre",prenom:"Claire",tel:"06 12 34 56 78",email:"claire.lefevre@exemple.fr",adr:"14 rue de Dammarie",cp:"77000",ville:"Melun",lat:48.535,lon:2.651,
@@ -43,6 +45,8 @@ const DEMO_SB=DEMO?(()=>{
  if(!db||!db.t)db=graine();
  // Démo enregistrée avant l'ajout des demandes en ligne.
  if(!db.t.demandes){const g=graine();db.t.demandes=g.t.demandes;db.t.courriels=[];db.t.types_intervention.forEach(y=>{const n=g.t.types_intervention.find(x=>x.id===y.id);if(n&&y.en_ligne===undefined){y.en_ligne=n.en_ligne;y.champs=n.champs}})}
+ // Démo enregistrée avant le matériel à livrer ou reprendre.
+ {const y=db.t.types_intervention.find(x=>x.id==="ty2");if(y&&!(y.champs||[]).some(c=>c.type==="materiel")){y.champs=DEMO_CHAMPS_LIV;(db.t.fiches||[]).forEach(f=>{if(DEMO_MAT[f.id]&&f.type_id==="ty2")f.donnees={...(f.donnees||{}),mat:DEMO_MAT[f.id]}})}}
  const garder=()=>{try{localStorage.setItem(CLE,JSON.stringify(db))}catch(e){}};garder();
  const ok=data=>({data,error:null}),ko=m=>({data:null,error:{message:m}});
  const indispo="Indisponible en mode démo.";

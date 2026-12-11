@@ -124,3 +124,7 @@ div.f{display:flex;flex-direction:column;gap:6px;min-width:0}div.f>span{font-siz
 .k.skip{background:var(--surface2);color:var(--muted);border:1px dashed var(--muted);text-decoration:line-through}
 .pin.skip{background:var(--surface2);color:var(--muted);border-style:dashed;opacity:.8}
 .chip.skip{background:var(--surface2);color:var(--muted);border:1px dashed var(--line)}
+/* matériel à livrer ou à reprendre */
+.mat .matls{display:flex;flex-direction:column;gap:6px}
+.matl{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.matl input,.matl select{min-width:0}
