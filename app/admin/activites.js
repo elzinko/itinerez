@@ -50,7 +50,7 @@ function typePanel(){const y=S.form,neu=!TY(y.id),nf=F.filter(f=>f.type_id===y.i
  <div class="pf">${neu?"":`<button class="btn ghost" data-act="archType">${y.archive?"Réactiver":"Archiver"}</button>`}<span class="sp"></span><button class="btn" data-act="closePanel">Annuler</button><button class="btn pri" data-act="saveType">Enregistrer</button></div></aside>`}
 /* Champs du type : une ligne par champ (intitulé, nature, qui le remplit, choix possibles ou unité). */
 function editeurChamps(cs){const opt=(l,v)=>l.map(([k,t])=>`<option value="${k}" ${k===v?"selected":""}>${t}</option>`).join("");
- return `<div class="card"><div class="between"><h3>Champs de la fiche</h3><span class="row"><button class="btn sm" data-act="ycVol" title="Un champ en m³ par catégorie de déchets, rempli par le chauffeur à chaque passage">${I.plus}Volumes de déchets</button><button class="btn sm" data-act="ycAdd">${I.plus}Ajouter un champ</button></span></div>
+ return `<div class="card"><div class="between"><h3>Champs de la fiche</h3><span class="row"><button class="btn sm" data-act="ycVol" title="Un champ en m³ par catégorie de déchets, rempli par le chauffeur à chaque passage">${I.plus}Volumes de déchets</button><button class="btn sm" data-act="ycMat" title="Matériel à livrer ou reprendre, lu sur les bons et vérifié au chargement">${I.plus}Matériel</button><button class="btn sm" data-act="ycPai" title="Montant, mode de paiement, n° de chèque et attestation, remplis sur place">${I.plus}Paiement</button><button class="btn sm" data-act="ycAdd">${I.plus}Ajouter un champ</button></span></div>
  <p class="small muted">En plus du nom, de l'adresse, du téléphone, de l'e-mail et de la remarque, communs à toutes les fiches.</p>
  ${cs.length?`<ol class="champs">${cs.map((c,k)=>`<li><div class="grid2"><label class="f">Intitulé<input type="text" id="yc-lib-${k}" value="${esc(c.libelle)}" placeholder="ex. Volume estimé"></label>
   <label class="f">Nature<select id="yc-type-${k}" data-yc="${k}">${opt(TYPES_CHAMP,c.type)}</select></label></div>
@@ -75,6 +75,12 @@ async function actionActivites(a,el){
   case "newType":S.form={id:uid(),nom:"",descr:"",couleur:COULEURS[TYPES.length%COULEURS.length],duree:ARRET_MIN,archive:false,ordre:TYPES.length,champs:[]};S.panel="type";render();setTimeout(()=>$("#y-nom")?.focus(),0);return true;
   case "yCoul":lireType();S.form.couleur=el.dataset.c;render();return true;
   case "ycAdd":{lireType();const cs=S.form.champs=S.form.champs||[];cs.push({id:"c"+Math.random().toString(36).slice(2,8),libelle:"",type:"texte",qui:"bureau",options:[],unite:"",alias:""});render();setTimeout(()=>$(`#yc-lib-${cs.length-1}`)?.focus(),0);return true}
+  case "ycMat":{lireType();const cs=S.form.champs=S.form.champs||[];if(cs.some(c=>c.type==="materiel")){toast("Ce type a déjà un champ de matériel.");return true}
+   cs.unshift({id:"m"+Math.random().toString(36).slice(2,8),libelle:"Matériel",type:"materiel",qui:"voit",options:[],alias:""});toast("Champ ajouté : listez vos articles (ex. BAC 140 OM, Composteur 800).",4000);render();return true}
+  case "ycPai":{lireType();const cs=S.form.champs=S.form.champs||[],n=()=>"p"+Math.random().toString(36).slice(2,8),has=l=>cs.some(c=>c.libelle.toLowerCase()===l.toLowerCase());
+   const aj=[{libelle:"Montant encaissé",type:"nombre",unite:"€"},{libelle:"Mode de paiement",type:"choix",options:["Chèque","Espèces","Carte bancaire","Virement","Rien à encaisser"]},{libelle:"N° de chèque",type:"texte"},{libelle:"Attestation signée",type:"case"}].filter(c=>!has(c.libelle));
+   aj.forEach(c=>cs.push({id:n(),qui:"remplit",options:[],unite:"",alias:"",...c}));
+   toast(aj.length?"Champs de paiement ajoutés, remplis par l'équipe sur place. Le montant est totalisé dans la fiche de synthèse ; la photo du chèque se prend à l'arrêt.":"Les champs de paiement existent déjà.",5000);render();return true}
   case "ycVol":{lireType();const cs=S.form.champs=S.form.champs||[],deja=new Set(cs.map(c=>(c.categorie||"").toLowerCase()).filter(Boolean));
    const aj=categoriesDechets().filter(k=>!deja.has(k.toLowerCase()));
    aj.forEach(k=>cs.push({id:"v"+Math.random().toString(36).slice(2,8),libelle:k,type:"nombre",qui:"remplit",options:[],unite:"m³",alias:"",categorie:k}));
@@ -105,13 +111,14 @@ function lireChampsFiche(f){const cs=champsDe(f.type_id).filter(c=>c.qui!=="remp
 
 /* ---------- photos de preuve (prises par le chauffeur) ---------- */
 const preuveDe=(tid,arret)=>tid&&PREUVES.find(p=>p.tournee_id===tid&&p.arret===arret);
-const boutonPreuve=(tid,arret)=>{const p=preuveDe(tid,arret);return p?`<button class="btn ghost sm" data-act="voirPreuve" data-t="${tid}" data-a="${esc(arret)}" title="Photo prise le ${new Date(p.prise_le).toLocaleString("fr-FR")}" aria-label="Voir la photo de preuve">${I.cam}</button>`:""};
-function preuvePanel(){const p=S.form,g=G(p.arret),t=T(p.tournee_id);
+const boutonPreuve=(tid,arret)=>{const p=preuveDe(tid,arret),d=preuveDe(tid,arret+"#doc");return (p?`<button class="btn ghost sm" data-act="voirPreuve" data-t="${tid}" data-a="${esc(arret)}" title="Photo prise le ${new Date(p.prise_le).toLocaleString("fr-FR")}" aria-label="Voir la photo de preuve">${I.cam}</button>`:"")
+ +(d?`<button class="btn ghost sm" data-act="voirPreuve" data-t="${tid}" data-a="${esc(arret)}#doc" title="Document photographié le ${new Date(d.prise_le).toLocaleString("fr-FR")} (chèque, attestation…)" aria-label="Voir la photo du document">${I.doc}</button>`:"")};
+function preuvePanel(){const p=S.form,doc=/#doc$/.test(p.arret),g=G(p.arret.replace(/#doc$/,"")),t=T(p.tournee_id);
  return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Photo de preuve">
- <div class="ph"><div class="grow"><h2>Photo de preuve</h2><span class="small muted">${esc(g?(g.isDech?g.nom:fullName(g)):"")}${t?" · "+esc(tName(t))+" · "+fdate(t.date):""}</span></div><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
+ <div class="ph"><div class="grow"><h2>${doc?"Photo du document":"Photo de preuve"}</h2><span class="small muted">${esc(g?(g.isDech?g.nom:fullName(g)):"")}${t?" · "+esc(tName(t))+" · "+fdate(t.date):""}</span></div><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
  <div class="pb"><p class="small">Prise le <b>${new Date(p.prise_le).toLocaleString("fr-FR",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}</b>${t?" par "+esc(CHn(t.ch)):""}.</p>
   ${p.image?`<img class="preuve-img" src="${esc(p.image)}" alt="Photo de preuve">`:p.erreur?`<p class="note">${esc(p.erreur)}</p>`:`<div class="empty">Chargement de la photo…</div>`}
-  ${p.image?`<a class="btn sm" style="align-self:flex-start" href="${esc(p.image)}" download="preuve-${esc((t&&t.date)||"")}-${esc(g&&!g.isDech?g.nom:"arret")}.jpg">${I.dl}Télécharger</a>`:""}</div></aside>`}
+  ${p.image?`<a class="btn sm" style="align-self:flex-start" href="${esc(p.image)}" download="${doc?"document":"preuve"}-${esc((t&&t.date)||"")}-${esc(g&&!g.isDech?g.nom:"arret")}.jpg">${I.dl}Télécharger</a>`:""}</div></aside>`}
 async function ouvrirPreuve(tid,arret){const m=preuveDe(tid,arret);if(!m)return;S.form={...m};S.panel="preuve";render();
  try{const {data,error}=await sb.from("preuves").select("image").eq("tournee_id",tid).eq("arret",arret);if(error)throw error;
   if(S.panel==="preuve"&&S.form.id===m.id){S.form.image=data&&data[0]&&data[0].image;if(!S.form.image)S.form.erreur="Photo introuvable.";render()}}
@@ -299,7 +306,7 @@ function lignesFiches(p,typeId){const y=TY(typeId),cs=(y&&y.champs)||[];
  const rows=passagesPeriode(p,typeId).map(({t,id,g})=>{const d=valeurs(t,id);
   return[t.date,tName(t),CHn(t.ch),equipe(t).slice(1).join(", "),CAMn(t.cam),statutPassage(t,id),(t.motifs||{})[id]||"",g.nom,g.prenom,g.tel,g.email,g.adr,g.cp,g.ville,
    ...cs.map(c=>vide(d[c.id])?"":c.type==="nombre"&&Number.isFinite(+d[c.id])?+d[c.id]:c.type==="case"?(d[c.id]?"Oui":"Non"):valeurLisible(c,d[c.id]).replace(new RegExp(" "+(c.unite||"\u0000")+"$"),"")),
-   preuveDe(t.id,id)?"Oui":"",t.remarque||""]});
+   [preuveDe(t.id,id)?"Oui":"",preuveDe(t.id,id+"#doc")?"document":""].filter(Boolean).join(" + "),t.remarque||""]});
  return{y,tete,rows}}
 async function fichesXlsx(){const p=periodeBilan(),{y,tete,rows}=lignesFiches(p,S.fiType);if(!y)return;
  await chargerScript("/vendor/xlsx/xlsx.full.min.js");const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([tete,...rows]);
