@@ -261,7 +261,7 @@ function dock(){const t=CT(),id=seq(t)[t.i],s=t.st[id];
  <button class="btn" data-act="prev" aria-label="Étape précédente" ${t.i===0?"disabled":""}>${I.prev}</button>
  ${s?`<button class="btn pri large" data-act="ouvrir" data-id="${id}">${I_LISTE}Fiche du client</button>`
   :`<button class="btn n off" data-act="motif" data-q="saute" data-id="${id}">${I_SAUT}Ne pas s'y rendre</button>
- <button class="btn y" data-act="ouvrir" data-id="${id}">${I.nav}S'y rendre</button>`}
+ <button class="btn pri" data-act="ouvrir" data-id="${id}">${I_OEIL}Voir</button>`}
  <button class="btn" data-act="next" aria-label="Étape suivante" ${t.i===seq(t).length-1?"disabled":""}>${I.next}</button>
  </div></div>`}
 /* ---------- données ---------- */
@@ -509,7 +509,6 @@ function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,re
   <div class="volet-corps">
   ${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}
   ${st==="saute"||st==="ko"?`<p class="small" style="margin:0;color:var(--bad)"><b>${st==="saute"?"Pas allé":"Pas fait"}</b>${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}</p>`:""}
-  ${prevuMat.length?`<div class="prevu">${["l","r"].map(k=>{const l=prevuMat.filter(x=>x.sens===k);return l.length?`<span><b>${k==="l"?"Livrer":"Reprendre"}</b> ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${esc(x.a)}`).join(", ")}</span>`:""}).join("")}</div>`:""}
   <p style="color:var(--ink);margin:0;font-weight:600">${I.pin||""}${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
   ${aPos(f)&&aPos(de)&&(t.parti||!t.pointe)?`<div class="map troncon">${mapSVG([f.id],{h:"t",cur:0,no:j+1,st:t.st,depuis:de,depuisNo:j})}</div>`:""}
   </div>
@@ -529,6 +528,7 @@ function ficheClient(t,f,st,A){if(S.ouvert!==f.id)return"";const {sx,d,prevu,mat
   <div class="pe-tete"><button class="btn ghost sm" data-act="fermerFiche" aria-label="Fermer">${I.x}</button><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:"<span></span>"}</div>
   <div class="pe-corps">
    <p style="margin:0;font-weight:600">${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
+   ${(()=>{const prevuMat=mat.flatMap(c=>lignesMat(prevu[c.id]).filter(x=>x.a));return prevuMat.length?`<div class="prevu">${["l","r"].map(k=>{const l=prevuMat.filter(x=>x.sens===k);return l.length?`<span><b>${k==="l"?"Livrer":"Reprendre"}</b> ${l.map(x=>`${x.q==null?"?":nb(x.q)} × ${esc(x.a)}`).join(", ")}</span>`:""}).join("")}</div>`:""})()}
    ${f.infos?`<div class="infos"><b>${f.isDech?"Horaires et consignes":"Infos"}</b>${esc(f.infos)}</div>`:""}
    ${A.vus.length?`<dl class="champs-ch">${A.vus.map(c=>`<div><dt>${esc(c.libelle)}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
    <div class="outils n${outils.length}">${outils.join("")}</div>
@@ -567,4 +567,5 @@ function champCh(t,f,c,d){if(!(c.type==="case"&&c.photo))return saisieChamp(c,d[
 const motifPhoto=(f,t)=>(S.motifPhoto||[]).includes(f.type_id||t.type);
 
 /* Démarrage : en fin de fichier, une fois toutes les icônes et fonctions définies. */
+const I_OEIL=sv('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
 render();if(S.jeton){vider().then(charger);viderPhotos();viderDonnees();viderPointages()}else S.charge=true;
