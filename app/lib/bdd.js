@@ -11,7 +11,7 @@ const depuisTour=t=>({id:t.id,entreprise_id:EID(),date:t.date||null,chauffeur_id
  type_id:t.type||null,depart:t.depart||"",modele:t.modele||"",...(t.gain!==undefined?{gain_km:t.gain}:{})});
 const CHAMPS={
  fiches:["id","nom","prenom","tel","email","adr","cp","ville","infos","notes","dech","lat","lon","cree","type_id","donnees"],
- types_intervention:["id","nom","descr","couleur","duree","archive","ordre","champs","en_ligne"],
+ types_intervention:["id","nom","descr","couleur","duree","archive","ordre","champs","en_ligne","motif_photo"],
  chauffeurs:["id","nom","tel","code"],equipiers:["id","nom","tel"],
  dechetteries:["id","nom","adr","cp","ville","tel","horaires","infos","lat","lon","tags"]
 };

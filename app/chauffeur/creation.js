@@ -2,10 +2,10 @@
    Lecture sur le téléphone (Tesseract, pdf.js), adresses placées par la Base Adresse Nationale, ordre de passage
    calculé par le même moteur que le bureau, puis la tournée est enregistrée et ouverte : « Je pars » la démarre.
    Le bureau ouvre ou coupe cette possibilité (Compte > Phase de test). */
-S.importOuvert=LS.get("ch-import")==="1";S.creation=null;
+S.importOuvert=LS.get("ch-import")==="1";try{S.motifPhoto=JSON.parse(LS.get("ch-motif-photo")||"[]")}catch(_){S.motifPhoto=[]}S.creation=null;
 async function chargerReglages(){if(!S.jeton||!sb)return;
  const {data,error}=await sb.rpc("chauffeur_reglages",{p_jeton:S.jeton});if(error||!data)return;
- const v=!!data.import;LS.set("ch-import",v?"1":null);if(v!==S.importOuvert){S.importOuvert=v;render()}}
+ S.motifPhoto=data.motif_photo||[];LS.set("ch-motif-photo",JSON.stringify(S.motifPhoto));const v=!!data.import;LS.set("ch-import",v?"1":null);if(v!==S.importOuvert){S.importOuvert=v;render()}}
 function blocCreation(){if(!S.importOuvert)return"";const c=S.creation;
  /* Pendant la création : un bloc comme une carte de tournée, avec une case par page lue. */
  if(c){const tot=c.pages||c.docs||1,fait=Math.min(c.page||0,tot),seg=Array.from({length:tot},(_,k)=>`<i class="${k<fait?"ok":k===fait&&c.lecture?"cur":""}"></i>`).join("");

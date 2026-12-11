@@ -105,7 +105,7 @@ function voletsArret(t,f,st){const court=t.pointe&&t.parti&&!t.rentre;const out=
  const fait=c=>c.type==="materiel"?estRealise(sx[c.id]):!vide(d[c.id]),att=fileDonnees().some(x=>x.t===t.id&&x.f===f.id);
  const p=passages(seq(t),t)[f.id],y=!f.isDech&&(TY(f.type_id)||TY(t.type));
  out.push({titre:"Client",html:`${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}
-  ${st==="saute"?`<p class="small muted" style="margin:0">Vous n'y êtes pas allé${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}. Touchez « Fait » ou « Pas fait » si vous y passez finalement.</p>`:""}
+  ${st==="saute"||st==="ko"?`<p class="small" style="margin:0;color:var(--bad)"><b>${st==="saute"?"Pas allé":"Pas fait"}</b>${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}${st==="saute"?". Touchez « Fait » si vous y passez finalement.":""}</p>`:""}
   ${court?`<span class="between small">${p?`<span class="muted">Arrivée vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:"<span></span>"}${t.pointe&&!st&&S.saut!==f.id?`<button class="lien-mini" data-act="sautOui" data-id="${esc(f.id)}">Je n'y vais pas</button>`:""}</span>
   <p style="color:var(--ink);margin:0;font-weight:600">${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>`
   :`${p||y?`<span class="row small" style="gap:8px">${y?typeChip(y.id):""}${p?`<span class="muted">Arrivée prévue vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:""}</span>`:""}
@@ -246,7 +246,7 @@ async function viderPhotos(){if(envoiPhotos||!S.jeton||!sb)return;envoiPhotos=tr
    LS.set("ch-photos",JSON.stringify(filePhotos().filter(y=>!(y.t===x.t&&y.a===x.a&&y.le===x.le))))}}
  finally{envoiPhotos=false;render()}}
 document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.charge;if(k==null)return;const t=CT();if(!t)return;cocherCharge(t,k,e.target.checked)});
-document.addEventListener("change",async e=>{if((e.target.id!=="photoPreuve"&&e.target.id!=="photoDoc"&&e.target.id!=="photoAttest")||!e.target.files.length)return;const t=CT();if(!t)return;
+document.addEventListener("change",async e=>{if((e.target.id!=="photoPreuve"&&e.target.id!=="photoDoc"&&e.target.id!=="photoAttest"&&e.target.id!=="photoMotif")||!e.target.files.length)return;const t=CT();if(!t)return;
  const ch=e.target.dataset.champ;
  const file=e.target.files[0],id=e.target.dataset.id;e.target.value="";const le=new Date().toISOString();
  try{const img=await reduirePhoto(file,le);const f=filePhotos().filter(x=>!(x.t===t.id&&x.a===id));f.push({t:t.id,a:id,img,le});
@@ -256,7 +256,7 @@ document.addEventListener("change",async e=>{if((e.target.id!=="photoPreuve"&&e.
 function dock(){const t=CT(),id=seq(t)[t.i],s=t.st[id];
  return `<div class="dock"><div class="dock-in">
  <button class="btn" data-act="prev" aria-label="Étape précédente" ${t.i===0?"disabled":""}>${I.prev}</button>
- <button class="btn n ${s==="ko"?"":"off"}" data-act="mark" data-id="${id}" data-v="ko" data-adv="1">${I.x}Pas fait</button>
+ <button class="btn n ${s==="saute"?"":"off"}" data-act="motif" data-q="saute" data-id="${id}">${I_SAUT}Pas allé</button>
  <button class="btn y ${s==="ok"?"":"off"}" data-act="mark" data-id="${id}" data-v="ok" data-adv="1">${I.check}Fait</button>
  <button class="btn" data-act="next" aria-label="Étape suivante" ${t.i===seq(t).length-1?"disabled":""}>${I.next}</button>
  </div></div>`}
@@ -285,7 +285,7 @@ function attente(tid){const o={};fileAttente().filter(x=>x.t===tid&&x.a).forEach
 function motifsEnAttente(tid){const o={};fileAttente().filter(x=>x.t===tid&&x.a).forEach(x=>{if(x.v==="saute"&&x.m)o[x.a]=x.m;else delete o[x.a]});return o}
 let envoi=false;
 async function vider(){if(envoi||!S.jeton)return;envoi=true;try{let f=fileAttente();
- while(f.length){const x=f[0];const {error}=await sb.rpc("chauffeur_marquer",{p_jeton:S.jeton,p_tournee:x.t,p_arret:x.a||null,p_valeur:x.v||"",p_etape:x.e??null,...(x.v==="saute"?{p_motif:x.m||null}:{})});
+ while(f.length){const x=f[0];const {error}=await sb.rpc("chauffeur_marquer",{p_jeton:S.jeton,p_tournee:x.t,p_arret:x.a||null,p_valeur:x.v||"",p_etape:x.e??null,...(x.v==="saute"||x.v==="ko"?{p_motif:x.m||null}:{})});
   if(error){if(!navigator.onLine||/fetch|network/i.test(error.message))break;console.warn(error)}
   else if(x.v==="ok")try{sb.functions.invoke("courriels",{body:{}}).then(()=>{},()=>{})}catch(_){}  // client venu d'une demande en ligne : mail « intervention faite »
   f=fileAttente().slice(1);LS.set("ch-file",JSON.stringify(f))}}finally{envoi=false}}
@@ -349,6 +349,16 @@ document.addEventListener("click",async e=>{
   case "partDepot":{const m=$("#imp-motif")?.value||"",d=($("#imp-detail")?.value||"").trim(),faits=seq(t).filter(id=>t.st[id]);
    t.retours=[...retoursDe(t),{le:new Date().toISOString(),motif:[m,d].filter(Boolean).join(" : ")||"Autre",apres:faits[faits.length-1]||null}];S.imprevu=null;noterRetours(t);toast("Retour au dépôt noté");render();break}
   case "repars":{t.retours=retoursDe(t).map(r=>r.fin?r:{...r,fin:new Date().toISOString()});noterRetours(t);toast("Reprise de la tournée notée");render();break}
+  case "motif":{const id=el.dataset.id;if(t.st[id]===el.dataset.q){t.st[id]&&delete t.st[id];delete t.motifs[id];pousser({t:t.id,a:id,v:"",e:t.i});render();break}
+   S.motif={id,q:el.dataset.q,txt:""};render();setTimeout(()=>$("#motif")?.focus(),0);break}
+  case "motifNon":S.motif=null;render();break;
+  case "motifOk":{const M=S.motif;if(!M)return;const id=M.id,f=G(id),m=($("#motif")?.value||"").trim();
+   if(!m){toast("Indiquez la raison.");$("#motif")?.focus();return}
+   if(f&&motifPhoto(f,t)&&!(t.preuves||{})[id+"#motif"]){M.txt=m;toast("Prenez la photo : elle est demandée pour ce type d'intervention.",4500);return}
+   S.motif=null;if(t.pointe&&!t.parti)pointer(t,"depart",new Date().toISOString());
+   t.st[id]=M.q;t.motifs[id]=m;Suivi.evenement("arret_marque",{resultat:M.q});
+   const nx=seq(t).findIndex((x,j)=>j>t.i&&!t.st[x]);if(nx>=0)t.i=nx;else if(t.i<seq(t).length-1)t.i++;
+   pousser({t:t.id,a:id,v:M.q,e:t.i,m});toast(M.q==="saute"?"Pas allé, noté. Étape suivante":"Pas fait, noté. Étape suivante");render();scrollTo({top:0,behavior:"smooth"});break}
   case "sautOui":S.saut=el.dataset.id;render();setTimeout(()=>$("#motif")?.focus(),0);break;
   case "sautNon":S.saut=null;render();break;
   case "sauter":{const id=el.dataset.id,m=($("#motif")?.value||"").trim();S.saut=null;if(t.pointe&&!t.parti)pointer(t,"depart",new Date().toISOString());
@@ -494,7 +504,7 @@ function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,re
   st!=="saute"&&regl.length?outil("fen",I_EUR,"Règlement",!!(P&&!vide(d[P.mode.id])),'data-m="regl"'):"",
   st!=="saute"&&reste.length?outil("fen",I_LISTE,"À remplir",reste.every(fait),'data-m="reste"'):"",
   st!=="saute"&&S.base12&&!f.isDech?`<label class="outil${preuve?" ok":""}" for="photoPreuve">${I.cam}<span>Photo</span></label><input type="file" id="photoPreuve" accept="image/*" capture="environment" hidden data-id="${esc(f.id)}">`:"",
-  t.pointe&&!st?outil("sautOui",I_SAUT,"Pas allé",false,`data-id="${esc(f.id)}"`):""].filter(Boolean);
+  !f.isDech?outil("motif",I.x,"Pas fait",st==="ko",`data-q="ko" data-id="${esc(f.id)}"`):""].filter(Boolean);
  return `<div class="stepcard ${stCl(st)}${court?" plein":""}">
   <div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
   <div class="volet-corps">
@@ -510,9 +520,14 @@ function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,re
   <div class="outils n${outils.length}">${outils.join("")}</div>
  </div>${fenetreArret(t,f,A)}`}
 function fenetreArret(t,f,A){
- if(S.saut===f.id)return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${I_SAUT} Je n'y vais pas</h3>
-  <label class="f">Pourquoi ? (facultatif)<input type="text" id="motif" maxlength="300" placeholder="ex. route barrée, client absent prévenu"></label>
-  <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="sautNon">Annuler</button><button class="btn pri" data-act="sauter" data-id="${esc(f.id)}">Confirmer</button></div></div></div>`;
+ if(S.motif&&S.motif.id===f.id){const q=S.motif.q,photo=motifPhoto(f,t),k=f.id+"#motif",le=(t.preuves||{})[k];
+  return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${q==="saute"?I_SAUT:I.x} ${q==="saute"?"Pas allé":"Pas fait"}</h3>
+  <p class="small muted" style="margin:0">${q==="saute"?"Vous n'y allez pas : l'arrêt sort du trajet du jour.":"Vous y êtes allé, mais l'intervention n'a pas pu se faire."}</p>
+  <label class="f">Pourquoi ?<input type="text" id="motif" maxlength="300" value="${esc(S.motif.txt||"")}" list="motifs-l" placeholder="${q==="saute"?"ex. route barrée, plus le temps":"ex. client absent, accès fermé"}" autocomplete="off"></label>
+  <datalist id="motifs-l">${(q==="saute"?["Route barrée","Plus le temps","Client a annulé","Véhicule en panne"]:["Client absent","Accès fermé","Bac introuvable","Matériel manquant","Refus du client"]).map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+  ${photo?`<div class="f"><span>Photo${photo?" (obligatoire)":""}</span><label class="btn ${le?"":"pri"}" for="photoMotif" style="align-self:flex-start">${I.cam}${le?"Reprendre la photo":"Prendre en photo"}</label>
+   <input type="file" id="photoMotif" accept="image/*" capture="environment" hidden data-id="${esc(k)}">${le?`<p class="small muted" style="margin:0">✓ Photo prise</p>`:""}</div>`:""}
+  <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="motifNon">Annuler</button><button class="btn pri" data-act="motifOk">Confirmer</button></div></div></div>`}
  const m=S.fen&&S.fen.id===f.id?S.fen.m:"";if(!m)return"";const {sx,d,prevu,P}=A;
  const tit={mat:[I_BOX,"Matériel"],regl:[I_EUR,"Règlement"],reste:[I_LISTE,"À remplir"]}[m];if(!tit)return"";
  const corps=m==="mat"?A.mat.map(c=>saisieMatCh(c,prevu[c.id],sx[c.id])).join("")
@@ -531,3 +546,6 @@ function champCh(t,f,c,d){if(!(c.type==="case"&&c.photo))return saisieChamp(c,d[
  <label class="btn ${le||d[c.id]?"":"pri"}" for="photoAttest" style="align-self:flex-start">${I.cam}${le?"Reprendre la photo":"Prendre en photo"}</label>
  <input type="file" id="photoAttest" accept="image/*" capture="environment" hidden data-id="${esc(k)}" data-champ="${esc(c.id)}">
  ${le?`<p class="small muted" style="margin:0">✓ Photo prise le ${new Date(le).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</p>`:""}</div>`}
+
+/* Photo exigée avec la raison d'un « pas fait » / « pas allé » : réglé par type dans l'admin (lu dans les réglages du chauffeur). */
+const motifPhoto=(f,t)=>(S.motifPhoto||[]).includes(f.type_id||t.type);

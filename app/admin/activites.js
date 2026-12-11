@@ -43,6 +43,7 @@ function typePanel(){const y=S.form,neu=!TY(y.id),nf=F.filter(f=>f.type_id===y.i
  <div class="pb"><div class="card"><label class="f">Nom<input type="text" id="y-nom" value="${esc(y.nom)}" placeholder="ex. Collecte, Livraison, Enlèvement"></label>
   <label class="f">Description<input type="text" id="y-descr" value="${esc(y.descr)}" placeholder="facultatif"></label>
   <label class="f">Durée sur place à chaque arrêt (minutes)<input type="number" id="y-duree" min="0" max="600" step="1" inputmode="numeric" value="${esc(y.duree)}"></label>
+  <label class="f ck"><input type="checkbox" id="y-motifphoto" ${y.motif_photo?"checked":""}> Photo obligatoire avec la raison d'un « Pas fait » ou « Pas allé »</label>
   <label class="f ck"><input type="checkbox" id="y-enligne" ${y.en_ligne?"checked":""}> Proposé dans le formulaire de demande en ligne</label>
   <div class="f"><span>Couleur</span><div class="coul">${COULEURS.map(c=>`<button type="button" data-act="yCoul" data-c="${c}" style="--c:${c}" aria-label="Couleur ${c}" aria-pressed="${y.couleur===c}"></button>`).join("")}<input type="color" id="y-couleur" value="${esc(y.couleur)}" aria-label="Autre couleur"></div></div></div>
   ${editeurChamps(y.champs||[])}
@@ -72,7 +73,7 @@ const listeOptions=s=>[...new Set(String(s||"").split(/[,;\n]/).map(x=>x.trim())
 function lireChampsType(){const cs=S.form.champs||[];cs.forEach((c,k)=>{const v=id=>$(`#yc-${id}-${k}`);if(!v("lib"))return;
   c.libelle=v("lib").value.trim();c.type=v("type").value;c.qui=v("qui").value;c.alias=v("alias").value.trim();if(v("dem"))c.demande=v("dem").checked;else delete c.demande;
   if(v("opt"))c.options=listeOptions(v("opt").value);if(v("unite"))c.unite=v("unite").value.trim();if(v("cat"))c.categorie=v("cat").value.trim();if(v("photo")){if(v("photo").checked)c.photo=true;else delete c.photo}if(v("si")){const x=v("si").value.trim();if(x)c.si=x;else delete c.si}if(v("num")){const n=listeOptions(v("num").value);if(n.length)c.numerotes=n;else delete c.numerotes}if(v("ordre")){const o=v("ordre").value.trim();if(o)c.ordre=o;else delete c.ordre}});return cs}
-function lireType(){lireChampsType();const y=S.form;y.nom=$("#y-nom").value.trim();y.descr=$("#y-descr").value.trim();y.duree=Math.max(0,Math.min(600,Math.round(+$("#y-duree").value||0)));y.couleur=$("#y-couleur").value||y.couleur;if($("#y-enligne"))y.en_ligne=$("#y-enligne").checked}
+function lireType(){lireChampsType();const y=S.form;y.nom=$("#y-nom").value.trim();y.descr=$("#y-descr").value.trim();y.duree=Math.max(0,Math.min(600,Math.round(+$("#y-duree").value||0)));y.couleur=$("#y-couleur").value||y.couleur;if($("#y-enligne"))y.en_ligne=$("#y-enligne").checked;if($("#y-motifphoto"))y.motif_photo=$("#y-motifphoto").checked}
 async function enregistrerType(y,msg){await enr(async()=>{await sauver("types_intervention",y);const ex=TY(y.id);if(ex)Object.assign(ex,y);else TYPES.push({...y});S.panel=null},msg)}
 async function actionActivites(a,el){
  if(await actionModeles(a,el))return true;

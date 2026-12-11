@@ -127,3 +127,7 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .outil svg{width:22px;height:22px}.outil.ok{border-color:var(--ok)}.outil.ok::after{content:"✓";position:absolute;top:3px;right:6px;color:var(--ok);font-weight:800}
 .prevu{display:flex;flex-direction:column;gap:2px;font-size:.92rem;background:var(--bg);border-radius:8px;padding:8px 10px}
 .voile-in.fen{max-height:88vh}
+/* Page d'un arrêt : jamais de barre de défilement ; la carte rétrécit pour laisser la place au texte. */
+.stepcard.plein .volet-corps{overflow:hidden;scrollbar-width:none}.stepcard.plein .volet-corps::-webkit-scrollbar{display:none}
+.stepcard.plein .map.troncon{flex:1 1 0;min-height:0}
+.stepcard.plein .infos{max-height:6.5em;overflow:hidden}
