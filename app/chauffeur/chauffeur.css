@@ -105,3 +105,4 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .tc.ajout .plus svg{width:28px;height:28px}
 .etapes-creation{margin:0 0 4px;padding-left:1.3em;display:flex;flex-direction:column;gap:8px;line-height:1.4}
 .tl.une-ligne{min-width:0}.tl.une-ligne>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dock .btn.large{grid-column:span 2;justify-content:center}
