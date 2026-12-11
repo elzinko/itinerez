@@ -205,6 +205,16 @@ const compact=s=>minAccent(s).replace(/[^a-z0-9]/g,"");
 const MAT_TITRES=[[/^(livraisons?|a livrer|livrer|depot|mise en place|dotation)$/,"l"],[/^(reprises?|a reprendre|reprendre|retraits?|recuperations?|enlevements?|echanges? retour)$/,"r"]];
 const MAT_FIN=/(cout d.?intervention|actions? faites?|reste a faire|observations?|signature|total|montant|n° ?fiche|nom\s*:)/;
 const MAT_MOT=/\b(bacs?|composteurs?|bio ?seaux?|seaux?|conteneurs?|couvercles?|roues?|cuves?|sacs?|caissettes?|lombricomposteurs?|kits?)\b/;
+/* Type d'intervention deviné d'après le texte d'une fiche : mots du nom du type retrouvés dans le texte
+   (« Livraison de bacs et composteurs » → livraison, bac, composteur), plus les articles du matériel du type.
+   Renvoie l'id du type le mieux placé, ou "" si aucun ne ressort nettement. */
+function typeDepuisTexte(texte,types){const t=" "+minAccent(texte).replace(/[^a-z0-9]+/g," ")+" ";let best="",max=0,second=0;
+ for(const y of types||[]){if(!y||y.archive)continue;
+  const mots=[...new Set(minAccent(y.nom).split(/[^a-z0-9]+/).filter(m=>m.length>=3&&!/^(les|des|aux|par|pour|une|sur)$/.test(m)).map(m=>m.replace(/s$/,"")))];
+  let sc=mots.filter(m=>new RegExp(" "+m+"s? ").test(t)).length;
+  const mat=(y.champs||[]).find(c=>c.type==="materiel");if(mat&&materielDepuisTexte(texte,mat.options||[]).length)sc+=2;
+  if(sc>max){second=max;max=sc;best=y.id}else if(sc>second)second=sc}
+ return max>0&&max>second?best:""}
 function materielDepuisTexte(texte,catalogue){const out=[];let sens=null,vus=0;
  const cat=(catalogue||[]).map(a=>({a,k:compact(a)})).filter(x=>x.k).sort((x,y)=>y.k.length-x.k.length);
  const article=t=>{const k=compact(t);const c=cat.find(x=>k.startsWith(x.k)||k===x.k);if(c)return c.a;
@@ -358,4 +368,4 @@ async function lireDocument(f,nom,maj){let pages=[];
  res.routes=lisibles.map(arretsFeuille).filter(l=>l.length);return res}
 const requeteAdresse=p=>[p.adr,[p.cp,p.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
-if(typeof module!=="undefined")module.exports={ficheDepuisTexte,champsDepuisTexte,materielDepuisTexte,arretsFeuille,controleBons,colonneDevinee,lignesVersFiches,normTel,cleTel};
+if(typeof module!=="undefined")module.exports={ficheDepuisTexte,champsDepuisTexte,materielDepuisTexte,typeDepuisTexte,arretsFeuille,controleBons,colonneDevinee,lignesVersFiches,normTel,cleTel};

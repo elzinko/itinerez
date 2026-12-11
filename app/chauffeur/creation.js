@@ -11,7 +11,7 @@ function blocCreation(){if(!S.importOuvert)return"";const c=S.creation;
   <p class="small muted">Gardez l'appli ouverte pendant la lecture.</p></div>`;
  const tys=(TYPES||[]).filter(y=>!y.archive),cur=typeImport();
  return `<div class="card"><h3>Créer ma tournée du jour</h3><p class="small muted">Prenez vos fiches en photo, bien à plat, une par photo (ou choisissez des PDF). Elles sont lues sur le téléphone et l'ordre de passage est calculé pour éviter les allers-retours.</p>
- ${tys.length>1?`<label class="f">Type d'intervention<select id="chImportType"><option value="">Sans type</option>${tys.map(y=>`<option value="${esc(y.id)}"${y.id===cur?" selected":""}>${esc(y.nom)}</option>`).join("")}</select></label>`:""}
+ ${tys.length>1?`<label class="f">Type d'intervention<select id="chImportType"><option value="">Deviné d'après les fiches</option>${tys.map(y=>`<option value="${esc(y.id)}"${y.id===cur?" selected":""}>${esc(y.nom)}</option>`).join("")}</select></label>`:""}
  <label class="btn pri full" for="chImport">${I.cam||""}Photos ou PDF des fiches</label><input type="file" id="chImport" accept="image/*,application/pdf" multiple hidden></div>`}
 /* Type des fiches importées : choisi dans la liste (gardé pour la fois suivante), ou le seul type actif. */
 function typeImport(){const tys=(TYPES||[]).filter(y=>!y.archive),v=LS.get("ch-import-type");
@@ -29,8 +29,13 @@ document.addEventListener("change",async e=>{if(e.target.id!=="chImport"||!e.tar
    catch(x){toast(`Document ${i+1} illisible : ${x.message}`,4000)}}
   if(!lus.length)throw new Error("Aucune fiche lue. Reprenez les photos bien à plat, avec de la lumière.");
   /* Champs du type lus sur les fiches (matériel à livrer ou reprendre…), sauf ceux que l'équipe remplit sur place. */
-  const ty=typeImport(),cs=ty?champsDe(ty).filter(c=>c.qui!=="remplit"):[];
-  lus.forEach(f=>{f.type_id=ty||null;f.donnees=cs.length&&f._texte?champsDepuisTexte(f._texte,cs):{}});
+  /* Type choisi, sinon deviné fiche par fiche d'après son texte. */
+  const choisi=typeImport(),tys=(TYPES||[]).filter(y=>!y.archive);
+  /* Une fiche mal lue prend le type le plus fréquent des autres fiches du même envoi. */
+  const devines=lus.map(f=>choisi||(f._texte?typeDepuisTexte(f._texte,tys):"")),compte={};devines.filter(Boolean).forEach(y=>compte[y]=(compte[y]||0)+1);
+  const courant=Object.keys(compte).sort((a,b)=>compte[b]-compte[a])[0]||"";
+  lus.forEach((f,i)=>{const ty=devines[i]||courant||null,cs=ty?champsDe(ty).filter(c=>c.qui!=="remplit"):[];
+   f.type_id=ty;f.donnees=cs.length&&f._texte?champsDepuisTexte(f._texte,cs):{}});
   let n=0;for(const f of lus){maj(`Adresses sur la carte : ${++n} sur ${lus.length}`,.7+.18*n/lus.length);
    if(!aPos(f)){const q=requeteAdresse(f);if(q.length>=4)try{const r=await geocoder(q,DEPOT);if(r){f.lat=r.lat;f.lon=r.lon;f.cp=f.cp||r.cp;f.ville=f.ville||r.ville}}catch(_){}}}
   maj("Calcul de l'ordre de passage",.9);
