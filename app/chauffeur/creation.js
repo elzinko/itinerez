@@ -14,8 +14,7 @@ function blocCreation(){if(!S.importOuvert)return"";const c=S.creation;
  ${tys.length>1?`<label class="f">Type d'intervention<select id="chImportType"><option value="">Deviné d'après les fiches</option>${tys.map(y=>`<option value="${esc(y.id)}"${y.id===cur?" selected":""}>${esc(y.nom)}</option>`).join("")}</select></label>`:""}
  <label class="btn pri full" for="chImport">${I.cam||""}Photos ou PDF des fiches</label>
  ${S.erreurImport?`<p class="small" style="color:var(--danger,#e66)">Dernier essai : ${esc(S.erreurImport)}</p>`:""}
- <p class="small muted" style="text-align:right">version ${VERSION_IMPORT}</p></div>`}
-const VERSION_IMPORT="11/12 16h45";
+ </div>`}
 /* Champ de fichiers posé une fois pour toutes hors de l'écran redessiné : le choix survit à un rafraîchissement. */
 if(!document.getElementById("chImport")){const i=document.createElement("input");Object.assign(i,{type:"file",id:"chImport",accept:"image/*,application/pdf",multiple:true,hidden:true});document.body.appendChild(i)}
 /* Type des fiches importées : choisi dans la liste (gardé pour la fois suivante), ou le seul type actif. */
