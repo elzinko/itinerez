@@ -75,7 +75,7 @@ function tourView(){
  if(S.mode==="un"&&t.pointe&&t.parti&&!t.rentre){
   const ouvert=S.corrDep===t.id||S.imprevu===t.id||retoursDe(t).some(r=>!r.fin);
   var head=`<div class="entete-court"><button class="btn ghost sm" style="padding-left:2px" data-act="home" aria-label="Mes tournées">${I.prev}</button>
-   <span class="small muted"><b class="mono">${(t.i||0)+1}/${seq(t).length}</b> · ${esc(CAMn(t.cam))} · parti ${heureDe(t.parti)}${t.kmDep==null?` · <button class="lien-mini" data-act="corrDep">km ?</button>`:""}</span>
+   <span class="small muted"><b class="mono">${(t.i||0)+1}/${seq(t).length}</b> · ${esc(CAMn(t.cam))}${t.kmDep==null?` · <button class="lien-mini" data-act="corrDep">km ?</button>`:""}</span>
    <span class="grp"><button class="btn ghost sm" data-act="imprevu" aria-label="Retour au dépôt imprévu" title="Retour au dépôt imprévu">${I.truck}</button><button class="btn ghost sm" data-act="mode" data-m="tout">Parcours</button></span></div>
    ${ouvert?blocDepart(t)+blocImprevu(t):""}`;
  }else var head=`<div class="between"><button class="btn ghost sm" style="padding-left:2px" data-act="home">← Mes tournées</button><span class="small muted" style="text-align:right">${longDate(t.date)}</span></div>
@@ -513,8 +513,8 @@ function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,re
   ${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}
   ${st==="saute"||st==="ko"?`<p class="small" style="margin:0;color:var(--bad)"><b>${st==="saute"?"Pas allé":"Pas fait"}</b>${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}</p>`:""}
   <p style="color:var(--ink);margin:0;font-weight:600">${I.pin||""}${esc(f.adr)}, ${esc(f.cp)} ${esc(f.ville)}</p>
-  <div class="two">${f.tel?`<a class="btn call" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}Appeler</a>`:`<span></span>`}<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}S'y rendre</a></div>
   ${aPos(f)&&aPos(de)&&(t.parti||!t.pointe)?`<div class="map troncon">${mapSVG([f.id],{h:"t",cur:0,no:j+1,st:t.st,depuis:de,depuisNo:j})}</div>`:""}
+  <div class="two">${f.tel?`<a class="btn call" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}Appeler</a>`:`<span></span>`}<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}S'y rendre</a></div>
   </div>
  </div>${ficheClient(t,f,st,A)}${fenetreArret(t,f,A)}`}
 /* Fiche du client, plein écran, ouverte par « S'y rendre » : tout ce qu'il faut pour traiter l'arrêt, puis Fait / Pas fait. */
