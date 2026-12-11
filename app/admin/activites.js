@@ -179,7 +179,7 @@ function bilan(){const p=periodeBilan(),r=bilanPeriode(p),kg=x=>x>=1000?nb(x/100
   <div class="stat"><b>${nb(r.gain)} km</b><span>Économisés par l'ordre calculé${r.gainCo2?` · ${kg(r.gainCo2)} de CO2 évités`:""}</span></div>
   <div class="stat"><b>${r.photos}</b><span>Photos de preuve</span></div></div>
   <p class="small muted">Kilomètres économisés : écart entre l'ordre de saisie des clients et l'ordre calculé, à vol d'oiseau, enregistré à chaque calcul de tournée. Facteurs CO2 indicatifs : ${String(CO2_KM.leger).replace(".",",")} kg/km (utilitaire), ${String(CO2_KM.lourd).replace(".",",")} kg/km (porteur).</p></div>
-  ${tab("Par chauffeur",r.ch,true)}${tab("Par véhicule",r.cam,true)}${tab("Par type d'intervention",r.ty,false)}${carteFiches(p)}`
+  ${tab("Par chauffeur",r.ch,true)}${tab("Par véhicule",r.cam,true)}${tab("Par type d'intervention",r.ty,false)}${carteFiches(p)}${carteAnomalies(p)}`
  :`<div class="empty">Aucune tournée datée sur la période (${esc(p.court)}).</div>`}`}
 function bilanCsv(){const p=periodeBilan(),ts=toursPeriode(p).sort((a,b)=>a.date.localeCompare(b.date));
  const q=v=>{const x=String(v??"");return/[;"\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x},n=v=>String(Math.round(v*10)/10).replace(".",",");
@@ -296,18 +296,48 @@ function passagesPeriode(p,typeId){const l=[];
   if(typeId&&(!y||y.id!==typeId))return;l.push({t,id,g,y})}));return l}
 const typesPassages=p=>{const n={};passagesPeriode(p).forEach(x=>{if(x.y)n[x.y.id]=(n[x.y.id]||0)+1});return TYPES.filter(y=>n[y.id]).map(y=>({y,n:n[y.id]}))};
 const statutPassage=(t,id)=>t.st[id]?ST_LIB[t.st[id]]:"Non traité";
+/* ---------- anomalies de la période : à corriger chez soi ou à signaler au donneur d'ordre ----------
+   Écarts entre le bon et ce qui a été fait, étiquettes corrigées, bons au matériel douteux, chargement incomplet
+   au départ, retours au dépôt imprévus, arrêts pas faits ou sautés avec leur motif. */
+function anomaliesPeriode(p){const l=[],nomG=g=>g?(g.isDech?g.nom:fullName(g)):"?";
+ toursPeriode(p).filter(partie).sort((a,b)=>a.date.localeCompare(b.date)).forEach(t=>{const add=(id,genre,detail)=>{const g=id&&G(id);l.push({t,id,date:t.date,tournee:tName(t),client:g?nomG(g):"",adr:g&&!g.isDech?[g.adr,g.ville].filter(Boolean).join(", "):"",genre,detail})};
+  if(t.parti){const m=chargement(t).filter(e=>e.sens==="l"&&!(t.charge||{})[e.k]);if(m.length&&Object.keys(t.charge||{}).length)add(null,"Chargement incomplet au départ",m.map(e=>`${qteCharge(e)} × ${e.a}`).join(", "))}
+  retoursDe(t).forEach(r=>add(r.apres,"Retour au dépôt imprévu",retourLisible(r)));
+  t.ids.forEach(id=>{const g=G(id);if(!g||g.isDech)return;const st=t.st[id],sx=(t.saisies||{})[id]||{};
+   if(st==="ko"||st==="saute")add(id,st==="ko"?"Pas fait":"Pas allé",(t.motifs||{})[id]||"sans motif");
+   aVerifier(g).forEach(m=>add(id,"Bon à vérifier",m));
+   champsDe(g.type_id||t.type).filter(c=>c.type==="materiel").forEach(c=>{const v=sx[c.id];if(!estRealise(v))return;
+    const ec=ecartsMat((g.donnees||{})[c.id],v);if(ec.length)add(id,"Écart avec le bon",ec.map(ecartLisible).join(" ; ")+(v.note?` (${v.note})`:""));
+    else if(v.note)add(id,"Note de l'équipe",v.note);
+    if(v.etiq)add(id,"Étiquette d'adresse corrigée",lignesMat(v).map(x=>x.n).filter(Boolean).join(", "))})})});
+ return l}
+function carteAnomalies(p){const l=anomaliesPeriode(p);if(!l.length)return"";const n={};l.forEach(x=>n[x.genre]=(n[x.genre]||0)+1);
+ return `<div class="card"><div class="between"><h3>Anomalies (${l.length})</h3><button class="btn sm" data-act="anoXlsx">${I.dl}Exporter (Excel)</button></div>
+ <p class="small muted">${Object.entries(n).map(([g,k])=>`${esc(g)} : <b>${k}</b>`).join(" · ")}. À corriger chez vous ou à signaler au donneur d'ordre (bons faux ou incomplets).</p>
+ <div class="tblw"><table class="dt"><thead><tr><th>Date</th><th>Tournée</th><th>Client</th><th>Anomalie</th><th>Détail</th></tr></thead><tbody>${l.slice(0,60).map(x=>`<tr><td class="mono nw">${fdate(x.date)}</td><td>${esc(x.tournee)}</td><td>${esc(x.client)}${x.adr?`<br><span class="small muted">${esc(x.adr)}</span>`:""}</td><td><span class="chip warn">${esc(x.genre)}</span></td><td class="small">${esc(x.detail)}</td></tr>`).join("")}</tbody></table></div>
+ ${l.length>60?`<p class="small muted">Les ${l.length-60} autres sont dans l'export Excel.</p>`:""}</div>`}
+async function anomaliesXlsx(){const p=periodeBilan(),l=anomaliesPeriode(p),tete=["Date","Tournée","Chauffeur","Véhicule","Client","Adresse","Anomalie","Détail"];
+ const rows=l.map(x=>[x.date,x.tournee,CHn(x.t.ch),CAMn(x.t.cam),x.client,x.adr,x.genre,x.detail]);
+ await chargerScript("/vendor/xlsx/xlsx.full.min.js");const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([tete,...rows]);
+ ws["!cols"]=tete.map((h,k)=>({wch:Math.min(60,Math.max(10,h.length+2,...rows.map(r=>String(r[k]??"").length+1)))}));
+ XLSX.utils.book_append_sheet(wb,ws,"Anomalies");
+ telecharger(`anomalies-${p.cle}.xlsx`,new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}))}
 function carteFiches(p){const ty=typesPassages(p);if(!ty.length)return"";if(!ty.some(x=>x.y.id===S.fiType))S.fiType=ty[0].y.id;const n=ty.find(x=>x.y.id===S.fiType).n;
  return `<div class="card"><h3>Fiches d'intervention</h3>
  <p class="small muted">Chaque intervention de la période avec tous les champs de son type, remplis au bureau et par l'équipe sur place : à renvoyer au donneur d'ordre.</p>
  <div class="row"><label class="f" style="margin:0">Type<select id="fi-type">${ty.map(x=>`<option value="${x.y.id}" ${x.y.id===S.fiType?"selected":""}>${esc(x.y.nom)} (${x.n})</option>`).join("")}</select></label>
  <button class="btn" data-act="fichesXlsx">${I.dl}Exporter (Excel)</button><button class="btn" data-act="fichesImp">${I.doc}Imprimer les ${n} fiche${n>1?"s":""}</button></div></div>`}
 function lignesFiches(p,typeId){const y=TY(typeId),cs=(y&&y.champs)||[];
- const tete=["Date","Tournée","Chauffeur","Équipe","Véhicule","Statut","Motif","Nom","Prénom","Téléphone","E-mail","Adresse","Code postal","Commune",...cs.map(c=>c.libelle+(c.type==="nombre"&&c.unite?` (${c.unite})`:"")),"Photo de preuve","Remarque de l'équipe"];
+ const tete=["Date","Tournée","Chauffeur","Équipe","Véhicule","Statut","Motif","Nom","Prénom","Téléphone","E-mail","Adresse","Code postal","Commune",...cs.map(c=>c.libelle+(c.type==="nombre"&&c.unite?` (${c.unite})`:"")),"Photo de preuve","Écarts et anomalies","Remarque de l'équipe"];
  const rows=passagesPeriode(p,typeId).map(({t,id,g})=>{const d=valeurs(t,id);
   return[t.date,tName(t),CHn(t.ch),equipe(t).slice(1).join(", "),CAMn(t.cam),statutPassage(t,id),(t.motifs||{})[id]||"",g.nom,g.prenom,g.tel,g.email,g.adr,g.cp,g.ville,
    ...cs.map(c=>vide(d[c.id])?"":c.type==="nombre"&&Number.isFinite(+d[c.id])?+d[c.id]:c.type==="case"?(d[c.id]?"Oui":"Non"):valeurLisible(c,d[c.id]).replace(new RegExp(" "+(c.unite||"\u0000")+"$"),"")),
-   [preuveDe(t.id,id)?"Oui":"",preuveDe(t.id,id+"#doc")?"document":""].filter(Boolean).join(" + "),t.remarque||""]});
+   [preuveDe(t.id,id)?"Oui":"",preuveDe(t.id,id+"#doc")?"document":""].filter(Boolean).join(" + "),ecartsPassage(t,id),t.remarque||""]});
  return{y,tete,rows}}
+/** Écarts d'un passage, en une ligne (export des fiches d'intervention). */
+const ecartsPassage=(t,id)=>{const g=G(id);if(!g)return"";const sx=(t.saisies||{})[id]||{};
+ return champsDe(g.type_id||t.type).filter(c=>c.type==="materiel").flatMap(c=>{const v=sx[c.id];if(!estRealise(v))return[];
+  return[...ecartsMat((g.donnees||{})[c.id],v).map(ecartLisible),v.etiq?"étiquette corrigée":"",v.note||""].filter(Boolean)}).join(" ; ")};
 async function fichesXlsx(){const p=periodeBilan(),{y,tete,rows}=lignesFiches(p,S.fiType);if(!y)return;
  await chargerScript("/vendor/xlsx/xlsx.full.min.js");const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([tete,...rows]);
  ws["!cols"]=tete.map((h,k)=>({wch:Math.min(40,Math.max(10,h.length+2,...rows.map(r=>String(r[k]??"").length+1)))}));ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:tete.length-1}})};
@@ -318,11 +348,12 @@ function fichesImp(){const p=periodeBilan(),y=TY(S.fiType),l=y?passagesPeriode(p
   return `<article class="synthese fiche-int"><header class="between"><div><p class="small muted" style="margin:0">${esc(COMPTE.entreprise.nom)}</p><h2>${esc(y.nom)}</h2><p style="margin:0">Fiche d'intervention n° ${k+1} · ${new Date(t.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p></div><span class="chip ${stCl(t.st[id])}">${statutPassage(t,id)}</span></header>
   <div class="sgrid"><div><h3>Client</h3><p><b>${esc(fullName(g))}</b><br>${esc(g.adr)}<br>${esc(g.cp)} ${esc(g.ville)}${g.tel?`<br>${esc(g.tel)}`:""}${g.email?`<br>${esc(g.email)}`:""}</p></div>
    <div><h3>Intervention</h3><p>Équipe : ${equipe(t).map(esc).join(", ")}<br>Véhicule : ${esc(CAMn(t.cam))}${(t.motifs||{})[id]?`<br>Motif : ${esc(t.motifs[id])}`:""}${preuveDe(t.id,id)?"<br>Photo de preuve prise":""}</p></div></div>
-  <table class="dt syn"><tbody>${cs.map(c=>`<tr><th>${esc(c.libelle)}</th><td>${vide(d[c.id])?"":esc(valeurLisible(c,d[c.id]))}</td></tr>`).join("")}</tbody></table>
+  <table class="dt syn"><tbody>${cs.map(c=>`<tr><th>${esc(c.libelle)}</th><td>${vide(d[c.id])?"":esc(valeurLisible(c,d[c.id]))}</td></tr>`).join("")}${ecartsPassage(t,id)?`<tr><th>Écarts</th><td><b>${esc(ecartsPassage(t,id))}</b></td></tr>`:""}</tbody></table>
   ${t.remarque?`<p class="small"><b>Remarque de l'équipe (tournée) :</b> ${esc(t.remarque)}</p>`:""}</article>`};
  return `<div class="row noprint" style="justify-content:space-between"><button class="btn ghost sm" style="padding-left:2px" data-nav="bilan">← Bilan</button><span class="small muted">${l.length} fiche${l.length>1?"s":""} · ${esc(p.court)}</span><button class="btn pri" data-act="imprimer">${I.dl}Imprimer ou enregistrer en PDF</button></div>
  ${l.length?l.map(fiche).join(""):`<div class="empty">Aucune intervention sur la période.</div>`}`}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||!COMPTE)return;const a=b.dataset.act;
  if(a==="fichesXlsx")fichesXlsx().catch(err=>toast(messageErreur(err)));
+ else if(a==="anoXlsx")anomaliesXlsx().catch(err=>toast(messageErreur(err)));
  else if(a==="fichesImp"){S.view="fichesImp";render();scrollTo({top:0})}});
 document.addEventListener("change",e=>{if(e.target.id==="fi-type"){S.fiType=e.target.value;render()}});
