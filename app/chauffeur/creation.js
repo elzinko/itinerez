@@ -12,7 +12,9 @@ function blocCreation(){if(!S.importOuvert)return"";const c=S.creation;
  const tys=(TYPES||[]).filter(y=>!y.archive),cur=typeImport();
  return `<div class="card"><h3>Créer ma tournée du jour</h3><p class="small muted">Prenez vos fiches en photo, bien à plat, une par photo (ou choisissez des PDF). Elles sont lues sur le téléphone et l'ordre de passage est calculé pour éviter les allers-retours.</p>
  ${tys.length>1?`<label class="f">Type d'intervention<select id="chImportType"><option value="">Deviné d'après les fiches</option>${tys.map(y=>`<option value="${esc(y.id)}"${y.id===cur?" selected":""}>${esc(y.nom)}</option>`).join("")}</select></label>`:""}
- <label class="btn pri full" for="chImport">${I.cam||""}Photos ou PDF des fiches</label><input type="file" id="chImport" accept="image/*,application/pdf" multiple hidden></div>`}
+ <label class="btn pri full" for="chImport">${I.cam||""}Photos ou PDF des fiches</label></div>`}
+/* Champ de fichiers posé une fois pour toutes hors de l'écran redessiné : le choix survit à un rafraîchissement. */
+if(!document.getElementById("chImport")){const i=document.createElement("input");Object.assign(i,{type:"file",id:"chImport",accept:"image/*,application/pdf",multiple:true,hidden:true});document.body.appendChild(i)}
 /* Type des fiches importées : choisi dans la liste (gardé pour la fois suivante), ou le seul type actif. */
 function typeImport(){const tys=(TYPES||[]).filter(y=>!y.archive),v=LS.get("ch-import-type");
  if(tys.length===1)return tys[0].id;return tys.some(y=>y.id===v)?v:""}

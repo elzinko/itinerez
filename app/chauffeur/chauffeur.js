@@ -285,6 +285,14 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pin")$('[data-act="login"]').click();if(e.key==="Enter"&&e.target.id==="ent")$('[data-act="ent"]').click()});
 addEventListener("online",()=>{vider();viderPhotos();viderDonnees();viderPointages();charger()});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.jeton){vider();viderPhotos();viderDonnees();viderPointages();charger()}});
+/* Au retour sur l'appli : on renvoie ce qui attend et on recharge. Sauf juste après l'ouverture du choix de fichiers
+   (photo, PDF) : Android rend la main avant de livrer le fichier, et un rechargement de l'écran perdrait le choix. */
+let choixFichierJusqua=0;
+document.addEventListener("click",e=>{const l=e.target.closest&&e.target.closest("label[for],input[type=file]");
+ const inp=l&&(l.tagName==="INPUT"?l:document.getElementById(l.htmlFor));if(inp&&inp.type==="file")choixFichierJusqua=Date.now()+120000},true);
+document.addEventListener("change",e=>{if(e.target.type==="file")choixFichierJusqua=0},true);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!S.jeton)return;
+ const go=()=>{vider();viderPhotos();viderDonnees();viderPointages();charger()};
+ if(Date.now()<choixFichierJusqua){const t0=Date.now(),att=setInterval(()=>{if(Date.now()>=choixFichierJusqua||Date.now()-t0>120000){clearInterval(att);if(!S.creation)go()}},500)}else go()});
 setInterval(()=>{if(document.visibilityState==="visible"&&S.jeton&&!CT())charger()},120000);
 render();if(S.jeton){vider().then(charger);viderPhotos();viderDonnees();viderPointages()}else S.charge=true;
