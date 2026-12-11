@@ -334,4 +334,12 @@ select chauffeur_creer_tournee(:'jeton', '[{"nom":"Nouveau","adr":"5 rue Y","tel
 reset role;
 select date = current_date and envoyee and depart = '07:45' and array_length(arrets, 1) = 2 as ok_tc from tournees where id = :'tc' \gset
 \if :ok_tc \else \echo 'ÉCHEC tournée créée par le chauffeur' \quit \endif
+-- ---------------------------------------------------------------- import chauffeur avec type et champs lus (0021)
+set role anon;
+select chauffeur_creer_tournee(:'jeton', format('[{"nom":"Typé","tel":"06 99 88 77 66","type_id":"%s","donnees":{"vol":3,"fait":9,"interne":"x","pirate":1}},{"nom":"Autre","type_id":"00000000-0000-0000-0000-000000000000"}]', :'ty')::jsonb) as tc2 \gset
+reset role;
+select t.type_id = :'ty' and f.type_id = :'ty' and f.donnees = '{"vol":3,"interne":"x"}'::jsonb
+   and (select type_id is null and donnees = '{}'::jsonb from fiches where id = t.arrets[2]) as ok_tc2
+  from tournees t join fiches f on f.id = t.arrets[1] where t.id = :'tc2' \gset
+\if :ok_tc2 \else \echo 'ÉCHEC import chauffeur avec type' \quit \endif
 \echo 'TOUS LES TESTS SQL PASSENT'
