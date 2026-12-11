@@ -262,15 +262,16 @@ document.addEventListener("focusin",e=>{if(!/^yc-cat-/.test(e.target.id||""))ret
 /* ---------- saisies de chaque passage (historique par client) ---------- */
 const CATS_DEFAUT=["Incinérables","Non incinérables","Gravats et inertes","Végétaux","Métaux"];
 const categoriesDechets=()=>{const v=new Map();[...catsConnues(),...CATS_DEFAUT].forEach(k=>{if(!v.has(k.toLowerCase()))v.set(k.toLowerCase(),k)});return[...v.values()]};
-const champsRemplis=(t,id)=>{const g=G(id);return g&&!g.isDech?champsDe(g.type_id||t.type).filter(c=>c.qui==="remplit"):[]};
+const champsRemplis=(t,id)=>{const g=G(id);return g&&!g.isDech?champsDe(g.type_id||t.type).filter(champAFaire):[]};
 /** Résumé des valeurs saisies sur place lors d'un passage. */
-function resumePassage(t,id){const cs=champsRemplis(t,id),d=(t.saisies||{})[id]||{},v=cs.filter(c=>!vide(d[c.id]));
- return v.length?`<br><span class="small">${v.map(c=>`${esc(c.libelle)} : <b>${esc(valeurLisible(c,d[c.id]))}</b>`).join(" · ")}</span>`:""}
+function resumePassage(t,id){const cs=champsRemplis(t,id),d=(t.saisies||{})[id]||{},v=cs.filter(c=>!vide(d[c.id])&&!(c.type==="materiel"&&!estRealise(d[c.id]))),g=G(id);
+ const ec=cs.filter(c=>c.type==="materiel").flatMap(c=>ecartsMat((g.donnees||{})[c.id],d[c.id]));
+ return v.length||ec.length?`<br><span class="small">${v.map(c=>`${esc(c.libelle)} : <b>${esc(valeurLisible(c,d[c.id]))}</b>`).join(" · ")}${ec.length?` <span class="chip warn">Écart : ${esc(ec.map(ecartLisible).join(" ; "))}</span>`:""}</span>`:""}
 const boutonSaisie=(t,id)=>champsRemplis(t,id).length&&partie(t)?`<button class="btn ghost sm" data-act="voirSaisie" data-t="${t.id}" data-a="${esc(id)}" title="Valeurs saisies sur place (volumes, paiement…)" aria-label="Saisies du passage">${I.doc}</button>`:"";
 function saisiePanel(){const t=T(S.form.t),id=S.form.a,g=G(id),cs=champsRemplis(t,id),d=(t.saisies||{})[id]||{};
  return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Saisies du passage">
  <div class="ph"><div class="grow"><h2>Saisies du passage</h2><span class="small muted">${esc(fullName(g))} · ${esc(tName(t))} · ${fdate(t.date)}</span></div><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
- <div class="pb"><p class="small muted">Remplies par le chauffeur sur place ; corrigez-les ici si besoin.</p><div class="grid2 champs-f">${cs.map(c=>`<div class="${c.type==="long"||c.type==="multiple"||c.type==="materiel"?"pleine":""}">${saisieChamp(c,d[c.id],"sx-")}</div>`).join("")}</div></div>
+ <div class="pb"><p class="small muted">Remplies par le chauffeur sur place ; corrigez-les ici si besoin.</p><div class="grid2 champs-f">${cs.map(c=>`<div class="${c.type==="long"||c.type==="multiple"||c.type==="materiel"?"pleine":""}">${saisieChamp(c,c.type==="materiel"&&!estRealise(d[c.id])?(g.donnees||{})[c.id]:d[c.id],"sx-")}</div>`).join("")}</div></div>
  <div class="pf"><span class="grow"></span><button class="btn pri" data-act="saveSaisie">Enregistrer</button></div></aside>`}
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-act]");if(!b||!COMPTE)return;const a=b.dataset.act;
  if(a==="voirSaisie"){S.form={t:b.dataset.t,a:b.dataset.a};S.panel="saisie";render()}

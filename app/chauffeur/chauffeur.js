@@ -72,10 +72,11 @@ function tourView(){
 /* ---------- champs du type : montrés, ou à remplir sur place ---------- */
 const sansVide=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>!vide(v)));
 const fileDonnees=()=>{try{return JSON.parse(LS.get("ch-donnees")||"[]")}catch(e){return[]}};
-function blocChamps(t,f){const cs=champsDe(f.type_id||t.type);if(!cs.length)return"";const d={...(f.donnees||{}),...((t.saisies||{})[f.id]||{})};
- const vus=cs.filter(c=>c.qui==="voit"&&!vide(d[c.id])),aRemplir=cs.filter(c=>c.qui==="remplit"),att=fileDonnees().some(x=>x.t===t.id&&x.f===f.id);
- return `${vus.length?`<dl class="champs-ch">${vus.map(c=>`<div><dt>${esc(c.libelle)}</dt><dd>${esc(valeurLisible(c,d[c.id]))}</dd></div>`).join("")}</dl>`:""}
- ${aRemplir.length?`<details class="a-remplir" ${aRemplir.some(c=>vide(d[c.id]))?"open":""}><summary>À remplir sur place${aRemplir.every(c=>!vide(d[c.id]))?" · rempli":""}</summary>
+function blocChamps(t,f){const cs=champsDe(f.type_id||t.type);if(!cs.length)return"";const sx=(t.saisies||{})[f.id]||{},d={...(f.donnees||{}),...sx};
+ const fait=c=>c.type==="materiel"?estRealise(sx[c.id]):!vide(d[c.id]);
+ const prevu=f.donnees||{},vus=cs.filter(c=>c.qui==="voit"&&!vide(prevu[c.id])),aRemplir=cs.filter(champAFaire),att=fileDonnees().some(x=>x.t===t.id&&x.f===f.id);
+ return `${vus.length?`<dl class="champs-ch">${vus.map(c=>`<div><dt>${esc(c.libelle)}${c.type==="materiel"?" prévu":""}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
+ ${aRemplir.length?`<details class="a-remplir" ${aRemplir.some(c=>!fait(c))?"open":""}><summary>À remplir sur place${aRemplir.every(fait)?" · rempli":""}</summary>
   <div class="champs-saisie">${aRemplir.map(c=>saisieChamp(c,d[c.id],"cx-")).join("")}</div>
   <button class="btn pri full" data-act="saveDonnees" data-id="${esc(f.id)}">${I.check}Enregistrer${att?" (en attente d'envoi)":""}</button></details>`:""}`}
 let envoiDonnees=false;
@@ -233,7 +234,7 @@ document.addEventListener("click",async e=>{
   case "prev":if(t.i>0){t.i--;noterEtape(t)}render();break;
   case "next":if(t.i<seq(t).length-1){t.i++;noterEtape(t)}render();break;
   case "goto":t.i=+el.dataset.i;noterEtape(t);render();if(S.mode==="un")scrollTo({top:0,behavior:"smooth"});break;
-  case "saveDonnees":{const f=G(el.dataset.id);if(!f)return;const d={};champsDe(f.type_id||t.type).filter(c=>c.qui==="remplit").forEach(c=>{const v=lireChamp(c,"cx-");if(v!==undefined)d[c.id]=vide(v)?null:v});
+  case "saveDonnees":{const f=G(el.dataset.id);if(!f)return;const d={};champsDe(f.type_id||t.type).filter(champAFaire).forEach(c=>{const v=lireChamp(c,"cx-");if(v!==undefined)d[c.id]=vide(v)?null:v});
    t.saisies[f.id]=sansVide({...(t.saisies[f.id]||{}),...d});const anc=fileDonnees(),q=anc.filter(x=>!(x.t===t.id&&x.f===f.id));q.push({t:t.id,f:f.id,d:{...(anc.find(x=>x.t===t.id&&x.f===f.id)||{}).d,...d},le:Date.now()});LS.set("ch-donnees",JSON.stringify(q));
    toast(navigator.onLine?"Enregistré":"Gardé sur le téléphone : envoi au retour du réseau");render();viderDonnees().then(render);break}
   case "pointer":{const q=el.dataset.q,efface=el.dataset.v==="0",champ=$("#cpt-"+q);let k=null;

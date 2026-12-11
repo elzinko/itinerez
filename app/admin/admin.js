@@ -30,7 +30,7 @@ const sortTh=(k,l,cls="")=>`<th class="${cls}" ${S.sort.k===k?`aria-sort="${S.so
 /* ---------- fiches ---------- */
 function ficheRows(){
  const q=S.q.trim().toLowerCase();
- let r=F.filter(f=>(!q||[f.nom,f.prenom,f.tel,f.email,f.adr,f.ville,f.cp,f.infos,f.notes].join(" ").toLowerCase().includes(q))
+ let r=F.filter(f=>(!q||[f.nom,f.prenom,f.tel,f.email,f.adr,f.ville,f.cp,f.infos,f.notes,numerosClient(f.id)].join(" ").toLowerCase().includes(q))
   &&(!S.ville||f.ville===S.ville)&&(!S.fty||(S.fty==="sans"?!TY(f.type_id):f.type_id===S.fty))
   &&(!S.tf||(S.tf==="sans"?!toursOf(f.id).some(upcoming):toursOf(f.id).some(upcoming))));
  const k=S.sort.k;r.sort((a,b)=>String(a[k]).localeCompare(String(b[k]),"fr")*S.sort.d);return r}
@@ -41,7 +41,7 @@ function fiches(){
  <div class="row"><label class="btn pri" for="phIn" title="Fiche papier, courrier, bon : lu sur votre appareil">${I.cam}Photo ou PDF</label><label class="btn" for="xlIn" title="Une ligne par client (.xlsx, .xls, .ods, .csv)">${I.xls}Excel</label><button class="btn" data-act="newFiche">${I.plus}Nouveau client</button>
  <input type="file" id="phIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="xlIn" accept=".xlsx,.xls,.ods,.csv" hidden></div></div>
  ${chargeCarte()}${S.lecture?`<div class="card"><span class="vis">${I.clock}${esc(S.lecture)}</span></div>`:""}
- <div class="tool"><div class="search">${I.search}<input type="search" id="q" placeholder="Nom, téléphone, e-mail, adresse, infos…" value="${esc(S.q)}" autocomplete="off"></div>
+ <div class="tool"><div class="search">${I.search}<input type="search" id="q" placeholder="Nom, téléphone, adresse, n° de bac…" value="${esc(S.q)}" autocomplete="off"></div>
  <div class="fwrap"><button class="btn ${nf?"on":""}" data-act="tfilt" aria-expanded="${!!S.tfo}">${I.sort}Filtres${nf?`<span class="badge">${nf}</span>`:""}</button>
  ${S.tfo?`<div class="fpop"><label class="f">Commune<select id="ville"><option value="">Toutes</option>${villes.map(v=>`<option ${v===S.ville?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
   ${TYPES.length?`<label class="f">Type d'intervention<select id="fty"><option value="">Tous</option>${TYPES.map(y=>`<option value="${y.id}" ${S.fty===y.id?"selected":""}>${esc(y.nom)}</option>`).join("")}<option value="sans" ${S.fty==="sans"?"selected":""}>Sans type</option></select></label>`:""}
