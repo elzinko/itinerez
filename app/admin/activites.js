@@ -43,6 +43,7 @@ function typePanel(){const y=S.form,neu=!TY(y.id),nf=F.filter(f=>f.type_id===y.i
  <div class="pb"><div class="card"><label class="f">Nom<input type="text" id="y-nom" value="${esc(y.nom)}" placeholder="ex. Collecte, Livraison, Enlèvement"></label>
   <label class="f">Description<input type="text" id="y-descr" value="${esc(y.descr)}" placeholder="facultatif"></label>
   <label class="f">Durée sur place à chaque arrêt (minutes)<input type="number" id="y-duree" min="0" max="600" step="1" inputmode="numeric" value="${esc(y.duree)}"></label>
+  <label class="f ck"><input type="checkbox" id="y-motifphoto" ${y.motif_photo?"checked":""}> Photo obligatoire avec la raison d'un « Pas fait » ou « Pas allé »</label>
   <label class="f ck"><input type="checkbox" id="y-enligne" ${y.en_ligne?"checked":""}> Proposé dans le formulaire de demande en ligne</label>
   <div class="f"><span>Couleur</span><div class="coul">${COULEURS.map(c=>`<button type="button" data-act="yCoul" data-c="${c}" style="--c:${c}" aria-label="Couleur ${c}" aria-pressed="${y.couleur===c}"></button>`).join("")}<input type="color" id="y-couleur" value="${esc(y.couleur)}" aria-label="Autre couleur"></div></div></div>
   ${editeurChamps(y.champs||[])}
@@ -55,10 +56,15 @@ function editeurChamps(cs){const opt=(l,v)=>l.map(([k,t])=>`<option value="${k}"
  ${cs.length?`<ol class="champs">${cs.map((c,k)=>`<li><div class="grid2"><label class="f">Intitulé<input type="text" id="yc-lib-${k}" value="${esc(c.libelle)}" placeholder="ex. Volume estimé"></label>
   <label class="f">Nature<select id="yc-type-${k}" data-yc="${k}">${opt(TYPES_CHAMP,c.type)}</select></label></div>
   ${c.type==="choix"||c.type==="multiple"?`<label class="f">Choix possibles, séparés par des virgules<input type="text" id="yc-opt-${k}" value="${esc((c.options||[]).join(", "))}" placeholder="ex. Maison, Immeuble, Garage"></label>`:""}
+  ${(c.type==="choix"||c.type==="multiple")&&(c.options||[]).some(o=>/ch[eè]que/i.test(o))?`<label class="f">Chèque à l'ordre de<input type="text" id="yc-ordre-${k}" value="${esc(c.ordre||"")}" placeholder="ex. Trésor public"></label>
+  <p class="small muted">Rappelé à l'équipe sur place. Dans l'appli chauffeur, « Chèque » ouvre l'appareil photo : le montant et le numéro sont lus sur la photo.</p>`:""}
   ${c.type==="materiel"?`<label class="f">Articles proposés, séparés par des virgules<input type="text" id="yc-opt-${k}" value="${esc((c.options||[]).join(", "))}" placeholder="ex. BAC 140 OM, BAC 240 OM, Composteur 800, Bioseau"></label>
+  <label class="f">Articles qui portent un numéro (n° de bac), séparés par des virgules<input type="text" id="yc-num-${k}" value="${esc((c.numerotes||[]).join(", "))}" placeholder="ex. BAC (vide : tous)"></label>
   <p class="small muted">Sur chaque fiche : une ligne par article avec sa quantité, à livrer ou à reprendre. Lu sur les bons sous les titres « Livraison » et « Reprise ». Une ligne sans quantité est signalée « À vérifier ».</p>`:""}
   ${c.type==="nombre"?`<div class="grid2"><label class="f">Unité<input type="text" id="yc-unite-${k}" value="${esc(c.unite||"")}" placeholder="ex. m³, €, kg"></label>
   <label class="f">Catégorie de la fiche de synthèse<input type="text" id="yc-cat-${k}" value="${esc(c.categorie||"")}" placeholder="ex. Incinérables, Gravats" list="cats-synth"></label></div>`:""}
+  ${c.type==="case"?`<label class="f ck"><input type="checkbox" id="yc-photo-${k}" ${c.photo?"checked":""}> Se prouve par une photo (ex. attestation signée)</label>`:""}
+  ${c.type!=="materiel"&&(c.qui==="remplit")?`<label class="f">Seulement si le matériel prévu contient<input type="text" id="yc-si-${k}" value="${esc(c.si||"")}" placeholder="ex. Composteur (vide : toujours)"></label>`:""}
   <div class="between"><label class="f">Qui<select id="yc-qui-${k}">${opt(QUI_CHAMP,c.qui||"bureau")}</select></label>
   ${(c.qui||"bureau")!=="remplit"?`<label class="f ck" style="align-self:flex-end" title="Le client répond à ce champ dans le formulaire de demande en ligne"><input type="checkbox" id="yc-dem-${k}" ${c.demande?"checked":""}> Demandé au client</label>`:""}
   <span class="row" style="gap:2px;flex-wrap:nowrap;align-self:flex-end"><button class="btn ghost sm" data-act="ycMv" data-k="${k}" data-n="-1" aria-label="Monter" ${k?"":"disabled"}>▲</button><button class="btn ghost sm" data-act="ycMv" data-k="${k}" data-n="1" aria-label="Descendre" ${k<cs.length-1?"":"disabled"}>▼</button><button class="btn ghost sm danger" data-act="ycDel" data-k="${k}" aria-label="Retirer ce champ">${I.trash}</button></span></div>
@@ -66,8 +72,8 @@ function editeurChamps(cs){const opt=(l,v)=>l.map(([k,t])=>`<option value="${k}"
 const listeOptions=s=>[...new Set(String(s||"").split(/[,;\n]/).map(x=>x.trim()).filter(Boolean))];
 function lireChampsType(){const cs=S.form.champs||[];cs.forEach((c,k)=>{const v=id=>$(`#yc-${id}-${k}`);if(!v("lib"))return;
   c.libelle=v("lib").value.trim();c.type=v("type").value;c.qui=v("qui").value;c.alias=v("alias").value.trim();if(v("dem"))c.demande=v("dem").checked;else delete c.demande;
-  if(v("opt"))c.options=listeOptions(v("opt").value);if(v("unite"))c.unite=v("unite").value.trim();if(v("cat"))c.categorie=v("cat").value.trim()});return cs}
-function lireType(){lireChampsType();const y=S.form;y.nom=$("#y-nom").value.trim();y.descr=$("#y-descr").value.trim();y.duree=Math.max(0,Math.min(600,Math.round(+$("#y-duree").value||0)));y.couleur=$("#y-couleur").value||y.couleur;if($("#y-enligne"))y.en_ligne=$("#y-enligne").checked}
+  if(v("opt"))c.options=listeOptions(v("opt").value);if(v("unite"))c.unite=v("unite").value.trim();if(v("cat"))c.categorie=v("cat").value.trim();if(v("photo")){if(v("photo").checked)c.photo=true;else delete c.photo}if(v("si")){const x=v("si").value.trim();if(x)c.si=x;else delete c.si}if(v("num")){const n=listeOptions(v("num").value);if(n.length)c.numerotes=n;else delete c.numerotes}if(v("ordre")){const o=v("ordre").value.trim();if(o)c.ordre=o;else delete c.ordre}});return cs}
+function lireType(){lireChampsType();const y=S.form;y.nom=$("#y-nom").value.trim();y.descr=$("#y-descr").value.trim();y.duree=Math.max(0,Math.min(600,Math.round(+$("#y-duree").value||0)));y.couleur=$("#y-couleur").value||y.couleur;if($("#y-enligne"))y.en_ligne=$("#y-enligne").checked;if($("#y-motifphoto"))y.motif_photo=$("#y-motifphoto").checked}
 async function enregistrerType(y,msg){await enr(async()=>{await sauver("types_intervention",y);const ex=TY(y.id);if(ex)Object.assign(ex,y);else TYPES.push({...y});S.panel=null},msg)}
 async function actionActivites(a,el){
  if(await actionModeles(a,el))return true;
@@ -274,7 +280,7 @@ const champsRemplis=(t,id)=>{const g=G(id);return g&&!g.isDech?champsDe(g.type_i
 /** Résumé des valeurs saisies sur place lors d'un passage. */
 function resumePassage(t,id){const cs=champsRemplis(t,id),d=(t.saisies||{})[id]||{},v=cs.filter(c=>!vide(d[c.id])&&!(c.type==="materiel"&&!estRealise(d[c.id]))),g=G(id);
  const ec=cs.filter(c=>c.type==="materiel").flatMap(c=>ecartsMat((g.donnees||{})[c.id],d[c.id]));
- return v.length||ec.length?`<br><span class="small">${v.map(c=>`${esc(c.libelle)} : <b>${esc(valeurLisible(c,d[c.id]))}</b>`).join(" · ")}${ec.length?` <span class="chip warn">Écart : ${esc(ec.map(ecartLisible).join(" ; "))}</span>`:""}</span>`:""}
+ return v.length||ec.length||d._note?`<br><span class="small">${v.map(c=>`${esc(c.libelle)} : <b>${esc(valeurLisible(c,d[c.id]))}</b>`).join(" · ")}${ec.length?` <span class="chip warn">Écart : ${esc(ec.map(ecartLisible).join(" ; "))}</span>`:""}${d._note?`${v.length?" · ":""}Note du chauffeur : <b>${esc(d._note)}</b>`:""}</span>`:""}
 const boutonSaisie=(t,id)=>champsRemplis(t,id).length&&partie(t)?`<button class="btn ghost sm" data-act="voirSaisie" data-t="${t.id}" data-a="${esc(id)}" title="Valeurs saisies sur place (volumes, paiement…)" aria-label="Saisies du passage">${I.doc}</button>`:"";
 function saisiePanel(){const t=T(S.form.t),id=S.form.a,g=G(id),cs=champsRemplis(t,id),d=(t.saisies||{})[id]||{};
  return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Saisies du passage">

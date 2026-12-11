@@ -77,4 +77,11 @@ const al = L.controleBons([L.arretsFeuille(feuille)], bonsLus);
 assert.equal(al.length, 2);
 assert.match(al[0], /Arrêt n° 4 .*80 AVENUE GEORGES CLEMENCEAU/);
 assert.match(al[1], /20261211-61, 20261211-63, 20261211-65, 20261211-66/);
+
+// Type deviné d'après le texte d'une fiche
+const TYS = [{ id: "pav", nom: "Bac PAV" }, { id: "allo", nom: "Allô déchets" }, { id: "col", nom: "Collecte à domicile" },
+  { id: "liv", nom: "Livraison de bacs et composteurs", champs: [{ type: "materiel", options: ["BAC 240 OM", "Composteur AUTO 800"] }] }];
+assert.equal(L.typeDepuisTexte("BON D'INTERVENTION\nLivraison\n1 BAC 240 OM\nReprise", TYS), "liv");
+assert.equal(L.typeDepuisTexte("Collecte à domicile : encombrants, 2 m3", TYS), "col");
+assert.equal(L.typeDepuisTexte("Mme Martin 3 rue des Lilas", TYS), "");
 console.log("lecture : OK");
