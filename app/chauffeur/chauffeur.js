@@ -42,10 +42,18 @@ function pastView(){const done=TOURS.filter(t=>t.ch===S.me&&t.envoyee&&statut(t)
 function tourView(){
  const t=CT();if(!seq(t).length)return `<button class="btn ghost sm" style="padding-left:2px;align-self:flex-start" data-act="home">← Mes tournées</button><div class="empty">Cette tournée ne contient aucun arrêt.</div>`;
  t.i=Math.min(Math.max(0,t.i||0),seq(t).length-1);const i=t.i,f=G(seq(t)[i]),st=t.st[f.id],done=Object.keys(t.st).length;
- const head=`<div class="between"><button class="btn ghost sm" style="padding-left:2px" data-act="home">← Mes tournées</button><span class="small muted" style="text-align:right">${longDate(t.date)}</span></div>
+ /* « Un par un » une fois parti : en-tête réduit à une ligne, pour que chaque volet de l'arrêt tienne sur l'écran. */
+ const seg=`<div class="seg" role="group" aria-label="Affichage"><button data-act="mode" data-m="un" aria-pressed="${S.mode==="un"}">Un par un</button><button data-act="mode" data-m="tout" aria-pressed="${S.mode==="tout"}">Parcours</button></div>`;
+ if(S.mode==="un"&&t.pointe&&t.parti&&!t.rentre){
+  const ouvert=S.corrDep===t.id||S.imprevu===t.id||retoursDe(t).some(r=>!r.fin);
+  var head=`<div class="entete-court"><button class="btn ghost sm" style="padding-left:2px" data-act="home" aria-label="Mes tournées">${I.prev}</button>
+   <span class="small muted"><b class="mono">${(t.i||0)+1}/${seq(t).length}</b> · ${esc(CAMn(t.cam))} · parti ${heureDe(t.parti)}${t.kmDep==null?` · <button class="lien-mini" data-act="corrDep">km ?</button>`:""}</span>
+   <span class="grp"><button class="btn ghost sm" data-act="imprevu" aria-label="Retour au dépôt imprévu" title="Retour au dépôt imprévu">${I.truck}</button><button class="btn ghost sm" data-act="mode" data-m="tout">Parcours</button></span></div>
+   ${ouvert?blocDepart(t)+blocImprevu(t):""}`;
+ }else var head=`<div class="between"><button class="btn ghost sm" style="padding-left:2px" data-act="home">← Mes tournées</button><span class="small muted" style="text-align:right">${longDate(t.date)}</span></div>
  <div class="crew">${I.truck}<span><b>${esc(CAMn(t.cam))}</b></span>${I.users}<span><b>${equipe(t).map(esc).join("</b>, <b>")}</b></span></div>
  ${blocChargement(t)}${blocDepart(t)}${blocImprevu(t)}${popupCharge(t)}
- <div class="seg" role="group" aria-label="Affichage"><button data-act="mode" data-m="un" aria-pressed="${S.mode==="un"}">Un par un</button><button data-act="mode" data-m="tout" aria-pressed="${S.mode==="tout"}">Parcours</button></div>`;
+ ${seg}`;
  if(S.mode==="tout")return `${head}
  <div class="between"><span class="mono small muted">${t.ids.length} CLIENTS${t.dech?" + DÉCHETTERIE":""} · ${nb(km(seqFaite(t)))} KM</span><span class="mono small muted">${done} traité${done>1?"s":""} sur ${seq(t).length}</span></div>
  ${progBar(t,i)}
@@ -54,22 +62,44 @@ function tourView(){
  ${blocRetour(t)}
  <p class="note">Touchez un client pour le repérer sur la carte. « Un par un » ouvre sa fiche. ✓ et ✗ se corrigent à tout moment.</p>`;
  if(t.pointe&&!t.parti)return `${head}<div class="empty">La première fiche s'affichera quand vous toucherez « Je pars ».<br><span class="small">${seq(t).length} arrêt${seq(t).length>1?"s":""} prévu${seq(t).length>1?"s":""}. « Parcours » montre la liste et la carte.</span></div>`;
- return `${head}<div class="between"><span class="mono small muted">ÉTAPE ${i+1} / ${seq(t).length}</span><span class="mono small muted">${done} traitée${done>1?"s":""} sur ${seq(t).length}</span></div>
+ /* Un arrêt = quelques volets qui tiennent chacun sur un écran (client, matériel, sur place, photos),
+    parcourus avec « Suivant » / « Précédent » comme les arrêts. */
+ const vs=voletsArret(t,f,st),kv=S.volet&&S.volet.id===f.id?Math.min(S.volet.k,vs.length-1):0,v=vs[kv];
+ const court=t.pointe&&t.parti&&!t.rentre;
+ return `${head}${court?"":`<div class="between"><span class="mono small muted">ÉTAPE ${i+1} / ${seq(t).length}</span><span class="mono small muted">${done} traitée${done>1?"s":""} sur ${seq(t).length}</span></div>`}
  ${progBar(t,i)}
- <div class="map" style="height:200px">${mapSVG(seq(t),{h:200,st:t.st,cur:i,act:"goto",fitCur:true})}</div>
  <div class="stepcard ${stCl(st)}">
-  ${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}<div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
+  <div class="between"><p class="who">${esc(f.nom)} ${esc(f.prenom)}</p>${st?`<span class="chip ${stCl(st)}">${ST_LIB[st]}</span>`:""}</div>
+  ${vs.length>1?`<div class="volets" role="tablist">${vs.map((x,k)=>`<button role="tab" aria-selected="${k===kv}" data-act="volet" data-k="${k}" class="${x.fait?"fait":""}">${esc(x.titre)}${x.fait?" ✓":""}</button>`).join("")}</div>`:""}
+  ${v.html}
+  ${vs.length>1||v.save?`<div class="row volet-nav">${kv>0?`<button class="btn sm" data-act="volet" data-k="${kv-1}" aria-label="${esc(vs[kv-1].titre)}">${I.prev}${v.save?"":esc(vs[kv-1].titre)}</button>`:"<span></span>"}${v.save||""}${kv<vs.length-1?`<button class="btn sm${v.save?"":" pri"}" data-act="volet" data-k="${kv+1}">${esc(vs[kv+1].titre)}${I.next}</button>`:"<span></span>"}</div>`:""}
+ </div>${i===seq(t).length-1||done===seq(t).length?blocRetour(t):""}`}
+/** Enregistre les champs affichés de l'arrêt (seulement ceux à l'écran : les autres volets gardent leurs valeurs). */
+function enregistrerSaisie(t,f,discret){const d={},present=c=>document.getElementById("cx-"+c.id)||(c.type==="multiple"&&document.getElementById(`cx-${c.id}-0`));
+ champsDe(f.type_id||t.type).filter(champAFaire).filter(present).forEach(c=>{const v=lireChamp(c,"cx-");if(v!==undefined)d[c.id]=vide(v)?null:v});
+ const avant=JSON.stringify(sansVide(t.saisies[f.id]||{})),apres={...(t.saisies[f.id]||{}),...d};if(discret&&JSON.stringify(sansVide(apres))===avant)return;
+ t.saisies[f.id]=sansVide(apres);const anc=fileDonnees(),q=anc.filter(x=>!(x.t===t.id&&x.f===f.id));q.push({t:t.id,f:f.id,d:{...(anc.find(x=>x.t===t.id&&x.f===f.id)||{}).d,...d},le:Date.now()});LS.set("ch-donnees",JSON.stringify(q));
+ toast(navigator.onLine?"Enregistré":"Gardé sur le téléphone : envoi au retour du réseau");if(!discret)render();viderDonnees().then(render)}
+/** Volets d'un arrêt : « Client » toujours, puis ce qu'il y a à faire sur place. */
+function voletsArret(t,f,st){const out=[],cs=f.isDech?[]:champsDe(f.type_id||t.type),sx=(t.saisies||{})[f.id]||{},d={...(f.donnees||{}),...sx},prevu=f.donnees||{};
+ const vus=cs.filter(c=>c.qui==="voit"&&!vide(prevu[c.id])),aFaire=cs.filter(champAFaire),mat=aFaire.filter(c=>c.type==="materiel"),autres=aFaire.filter(c=>c.type!=="materiel");
+ const fait=c=>c.type==="materiel"?estRealise(sx[c.id]):!vide(d[c.id]),att=fileDonnees().some(x=>x.t===t.id&&x.f===f.id);
+ const p=passages(seq(t),t)[f.id],y=!f.isDech&&(TY(f.type_id)||TY(t.type));
+ out.push({titre:"Client",html:`${f.isDech?`<span class="chip info" style="align-self:flex-start">${I.bin} Fin de tournée : déchetterie</span>`:""}
   ${st==="saute"?`<p class="small muted" style="margin:0">Vous n'y êtes pas allé${t.motifs[f.id]?` : ${esc(t.motifs[f.id])}`:""}. Touchez « Fait » ou « Pas fait » si vous y passez finalement.</p>`:""}
-  ${(()=>{const p=passages(seq(t),t)[f.id],y=!f.isDech&&(TY(f.type_id)||TY(t.type));return p||y?`<span class="row small" style="gap:8px">${y?typeChip(y.id):""}${p?`<span class="muted">Arrivée prévue vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:""}</span>`:""})()}
-  <p class="lead" style="color:var(--ink)">${esc(f.adr)}<br>${esc(f.cp)} ${esc(f.ville)}</p>
+  ${p||y?`<span class="row small" style="gap:8px">${y?typeChip(y.id):""}${p?`<span class="muted">Arrivée prévue vers <b class="mono" style="color:var(--ink)">${hfr(p.arrivee)}</b></span>`:""}</span>`:""}
+  <p class="lead" style="color:var(--ink);margin:0">${esc(f.adr)}<br>${esc(f.cp)} ${esc(f.ville)}</p>
   ${f.infos?`<div class="infos"><b>${f.isDech?"Horaires et consignes":"Infos"}</b>${esc(f.infos)}</div>`:""}
+  ${vus.filter(c=>!(mat.includes(c)&&st!=="saute")).length?`<dl class="champs-ch">${vus.filter(c=>!(mat.includes(c)&&st!=="saute")).map(c=>`<div><dt>${esc(c.libelle)}${c.type==="materiel"?" prévu":""}</dt><dd>${esc(valeurLisible(c,prevu[c.id]))}</dd></div>`).join("")}</dl>`:""}
   <div class="two">${f.tel?`<a class="btn call" href="tel:${esc(String(f.tel).replace(/[^\d+]/g,""))}">${I.phone}<span>Appeler<small>${esc(f.tel)}</small></span></a>`:`<span></span>`}<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${aPos(f)?f.lat+","+f.lon:encodeURIComponent([f.adr,f.cp,f.ville].join(" "))}&travelmode=driving" target="_blank" rel="noopener">${I.nav}Itinéraire</a></div>
-  ${f.isDech?"":blocChamps(t,f)}
-  ${st==="saute"?"":S.base12?blocPhoto(t,f.id)+(f.isDech?"":blocDoc(t,f.id)):""}
   ${t.pointe&&!st?S.saut===f.id?`<div class="saut"><label class="f">Pourquoi ? (facultatif)<input type="text" id="motif" maxlength="300" placeholder="ex. route barrée, client absent prévenu"></label>
    <div class="row"><button class="btn" data-act="sautNon">Retour</button><button class="btn pri" data-act="sauter" data-id="${esc(f.id)}">Confirmer : je n'y vais pas</button></div></div>`
-   :`<button class="btn ghost sm" style="align-self:flex-start" data-act="sautOui" data-id="${esc(f.id)}">${I.next}Je n'y vais pas</button>`:""}
- </div>${i===seq(t).length-1||done===seq(t).length?blocRetour(t):""}`}
+   :`<button class="btn ghost sm" style="align-self:flex-start" data-act="sautOui" data-id="${esc(f.id)}">${I.next}Je n'y vais pas</button>`:""}`});
+ const saisie=(liste,titre)=>({titre,fait:liste.every(fait),html:`<div class="champs-saisie">${liste.map(c=>saisieChamp(c,d[c.id],"cx-")).join("")}</div>
+`,save:`<button class="btn sm${att?"":" pri"}" data-act="saveDonnees" data-id="${esc(f.id)}">${I.check}${att?"En attente":"Enregistrer"}</button>`});
+ if(st!=="saute"){if(mat.length)out.push(saisie(mat,"Matériel"));if(autres.length)out.push(saisie(autres,"Sur place"));
+  if(S.base12){const ph=blocPhoto(t,f.id)+(f.isDech?"":blocDoc(t,f.id));if(ph.trim())out.push({titre:"Photos",fait:!!(t.preuves||{})[f.id],html:ph})}}
+ return out}
 /* ---------- champs du type : montrés, ou à remplir sur place ---------- */
 const sansVide=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>!vide(v)));
 const fileDonnees=()=>{try{return JSON.parse(LS.get("ch-donnees")||"[]")}catch(e){return[]}};
@@ -257,12 +287,11 @@ document.addEventListener("click",async e=>{
   case "corrDep":S.corrDep=t.id;render();setTimeout(()=>$("#cpt-depart")?.focus(),0);break;
   case "past":go(()=>S.past=true);break;
   case "mode":go(()=>S.mode=el.dataset.m);break;
+  case "volet":{const f=G(seq(t)[t.i]);if(f&&document.querySelector(".champs-saisie"))enregistrerSaisie(t,f,true);S.volet={id:f&&f.id,k:+el.dataset.k};render();scrollTo({top:0});break}
   case "prev":if(t.i>0){t.i--;noterEtape(t)}render();break;
   case "next":if(t.i<seq(t).length-1){t.i++;noterEtape(t)}render();break;
   case "goto":t.i=+el.dataset.i;noterEtape(t);render();if(S.mode==="un")scrollTo({top:0,behavior:"smooth"});break;
-  case "saveDonnees":{const f=G(el.dataset.id);if(!f)return;const d={};champsDe(f.type_id||t.type).filter(champAFaire).forEach(c=>{const v=lireChamp(c,"cx-");if(v!==undefined)d[c.id]=vide(v)?null:v});
-   t.saisies[f.id]=sansVide({...(t.saisies[f.id]||{}),...d});const anc=fileDonnees(),q=anc.filter(x=>!(x.t===t.id&&x.f===f.id));q.push({t:t.id,f:f.id,d:{...(anc.find(x=>x.t===t.id&&x.f===f.id)||{}).d,...d},le:Date.now()});LS.set("ch-donnees",JSON.stringify(q));
-   toast(navigator.onLine?"Enregistré":"Gardé sur le téléphone : envoi au retour du réseau");render();viderDonnees().then(render);break}
+  case "saveDonnees":{const f=G(el.dataset.id);if(!f)return;enregistrerSaisie(t,f,false);break}
   case "pointer":{const q=el.dataset.q,efface=el.dataset.v==="0",champ=$("#cpt-"+q);let k=null;
    if(champ&&champ.value.trim()!==""){k=Math.round(+champ.value.replace(/\s/g,"").replace(",","."));if(!Number.isFinite(k)||k<0||k>9999999){toast("Compteur illisible.");champ.focus();return}}
    if(k!=null&&q==="retour"&&t.kmDep!=null&&k<t.kmDep){toast(`Le compteur au retour doit être au moins celui du départ (${nb(t.kmDep)} km).`,4500);champ.focus();return}

@@ -70,3 +70,27 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .voile{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:2000}
 .voile-in{max-width:420px;width:100%;display:flex;flex-direction:column;gap:10px;max-height:85vh;overflow:auto}
 .voile-in h3{display:flex;align-items:center;gap:8px;margin:0}.voile-in h3 svg{width:20px;height:20px;flex:none}
+
+/* Volets d'un arrêt en mode « Un par un » : un écran chacun, sans défilement */
+.volets{display:flex;gap:4px;overflow-x:auto;margin:-2px 0 2px}
+.volets button{flex:1 0 auto;border:1px solid var(--line,#ccd);background:transparent;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;color:inherit;white-space:nowrap}
+.volets button[aria-selected=true]{background:var(--ink,#123);color:var(--surface,#fff);border-color:var(--ink,#123)}
+.volets button.fait:not([aria-selected=true]){border-color:var(--ok)}
+.volet-nav{justify-content:space-between;gap:8px}
+.entete-court{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.entete-court .btn.sm{padding-left:6px;padding-right:6px}
+.lien-mini{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
+/* Matériel fait sur place : deux lignes par article (quantité, article, ✕ / livrer-reprendre, numéros) */
+.stepcard .matl,.stepcard .matl.num{grid-template-columns:7.6em minmax(0,1fr) auto}
+.stepcard .matl .mat-q{grid-column:1;grid-row:1}.stepcard .matl .mat-a{grid-column:2;grid-row:1}
+.stepcard .matl [data-mat=del]{grid-column:3;grid-row:1}
+.stepcard .matl .mat-s{grid-column:1;grid-row:2}.stepcard .matl.num .mat-n{grid-column:2/4;grid-row:2}
+.stepcard .mat>.small.muted{display:none}
+.stepcard .matl input,.stepcard .matl select{padding-top:8px;padding-bottom:8px}
+.stepcard .mat>span:first-of-type{display:none}
+.stepcard .mat{gap:6px}
+.stepcard .matl input,.stepcard .matl select,.stepcard .mat-note{padding-top:6px;padding-bottom:6px}
+.stepcard:has(.volets){gap:8px;padding:12px}
+.stepcard:has(.volets) .who{font-size:1.25rem;line-height:1.15}
+.entete-court>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.entete-court .grp{display:flex;flex-direction:row;gap:0;flex:none}
