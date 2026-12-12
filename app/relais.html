@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ouvrir une version de test · Itinerez</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f6b4f">
+<link rel="icon" href="/icone.svg">
+<link rel="stylesheet" href="/vendor/fonts/fonts.css">
+<link rel="stylesheet" href="/lib/commun.css">
+<style>
+.wrap{width:100%;max-width:440px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 16px 40px;display:flex;flex-direction:column;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:700 1.5rem/1 var(--f-display);text-transform:uppercase}
+.logo img{width:36px;height:36px}
+.hote{font-family:var(--f-mono);word-break:break-all;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.85rem}
+.err{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 12px;font-size:.9rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <a class="logo" href="/"><img src="/icone.svg" alt="">Itinerez</a>
+ <div id="zone"><p>Chargement…</p></div>
+</div>
+<script src="/vendor/supabase/supabase.js"></script>
+<script src="/lib/config.js"></script>
+<script>
+/* Page ouverte sur l'adresse où l'on est déjà connecté (recette ou production).
+   Elle ouvre une version de test déjà connectée, sans retaper son mot de passe ni son code.
+   ?vers=<adresse de la version de test>&page=admin|chauffeur&suite=<chemin après connexion> */
+const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
+const q=new URLSearchParams(location.search),vers=(q.get("vers")||"").replace(/\/+$/,""),page=q.get("page")==="chauffeur"?"chauffeur":"admin";
+const suite=(q.get("suite")||"").startsWith("/")?q.get("suite"):page==="chauffeur"?"/chauffeur/":"/admin/";
+const zone=h=>$("#zone").innerHTML=h;
+const autorise=CONFIG.relaisOrigines&&new RegExp(CONFIG.relaisOrigines).test(vers);
+const cible=`<p class="hote">${esc(vers)}</p>`;
+async function admin(){
+ const sb=supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseCle);
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){location.replace("/connexion.html?suite="+encodeURIComponent(location.pathname+location.search));return}
+ zone(`<h2>Ouvrir la version de test</h2><p>Vous êtes connecté ici en tant que <b>${esc(session.user.email)}</b>. Ouvrir cette version avec le même compte :</p>${cible}
+  <button class="btn pri full" id="go">Ouvrir connecté</button><p class="small">Le lien ne sert qu'une fois. Votre session ici reste ouverte.</p><div id="msg"></div>`);
+ $("#go").onclick=async()=>{$("#go").disabled=true;
+  try{const {data,error}=await sb.functions.invoke("relais",{body:{vers}});
+   if(error){let m=error.message;try{m=(await error.context.json()).erreur||m}catch(_){}throw new Error(m)}
+   location.href=`${vers}/connexion.html?suite=${encodeURIComponent(suite)}#relais=${encodeURIComponent(data.jeton)}`}
+  catch(e){$("#msg").innerHTML=`<p class="err">${esc(e.message||e)}</p>`;$("#go").disabled=false}}}
+function chauffeur(){
+ const jeton=localStorage.getItem("ch-jeton");
+ if(!jeton){zone(`<h2>Pas connecté ici</h2><p>Connectez-vous d'abord dans l'appli chauffeur sur cette adresse, puis revenez sur ce lien.</p><a class="btn pri full" href="/chauffeur/">Ouvrir l'appli chauffeur</a>`);return}
+ zone(`<h2>Ouvrir la version de test</h2><p>Ouvrir l'appli chauffeur de cette version avec le chauffeur connecté ici :</p>${cible}<button class="btn pri full" id="go">Ouvrir connecté</button>`);
+ $("#go").onclick=()=>{const h=new URLSearchParams({relais:jeton,ent:localStorage.getItem("ch-entreprise")||"",nom:localStorage.getItem("ch-nom")||""});
+  location.href=`${vers}/chauffeur/#${h}`}}
+if(!autorise)zone(`<h2>Adresse non autorisée</h2><p>Seules les versions de test d'Itinerez peuvent reprendre une session.</p>${vers?cible:""}`);
+else if(page==="chauffeur")chauffeur();else admin().catch(e=>zone(`<p class="err">${esc(e.message||e)}</p>`));
+</script>
+</body>
+</html>

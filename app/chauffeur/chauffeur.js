@@ -2,6 +2,13 @@
    Les données passent par les fonctions chauffeur_* de la base (jamais les fiches complètes). */
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 const sb=CONFIG.supabaseUrl&&typeof supabase!=="undefined"?supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseCle,{auth:{persistSession:false}}):null;
+// Version de test ouverte depuis relais.html : reprend le chauffeur connecté sur la recette (ou la production).
+(()=>{const h=new URLSearchParams(location.hash.slice(1));if(!h.get("relais"))return;
+ LS.set("ch-jeton",h.get("relais"));LS.set("ch-relais","1");if(h.get("ent"))LS.set("ch-entreprise",h.get("ent"));if(h.get("nom"))LS.set("ch-nom",h.get("nom"));
+ history.replaceState(null,"",location.pathname+location.search)})();
+const relaisChauffeur=()=>{const A=CONFIG.adresses||{},ici=location.origin,source=ici===A.recette?A.prod:A.recette;
+ if(!source||ici===A.prod||!CONFIG.relaisOrigines||!new RegExp(CONFIG.relaisOrigines).test(ici))return"";
+ return `<a class="btn ghost sm" style="align-self:center" href="${source}/relais.html?${new URLSearchParams({vers:ici,page:"chauffeur"})}">Reprendre mon chauffeur de la ${source===A.prod?"production":"recette"}</a>`};
 const S={me:null,jeton:LS.get("ch-jeton"),ent:LS.get("ch-entreprise")||"",noms:null,pick:LS.get("ch-nom")||"",tour:null,mode:"un",entNom:"",charge:false};
 const CT=()=>T(S.tour);
 function render(){
@@ -14,7 +21,7 @@ function render(){
 function login(){
  if(!S.noms)return `<div class="login"><h2>Connexion</h2><p class="lead">Tapez le code de votre entreprise. Le bureau vous l'a donné.</p>
   <label class="f">Code entreprise<input type="text" id="ent" class="mono" value="${esc(S.ent)}" autocomplete="organization" autocapitalize="characters" placeholder="ex. DUPONT-042" style="text-transform:uppercase;font-size:1.3rem"></label>
-  <button class="btn pri full" data-act="ent">Continuer</button></div>`;
+  <button class="btn pri full" data-act="ent">Continuer</button>${relaisChauffeur()}</div>`;
  return `<div class="login"><h2>Connexion</h2><p class="lead">Choisissez votre nom puis tapez votre code.</p>
  ${S.noms.length?`<div class="people">${S.noms.map(c=>`<button data-act="pick" data-id="${c.id}" aria-pressed="${S.pick===c.id}"><span class="av">${esc(c.nom[0]||"?")}</span>${esc(c.nom)}</button>`).join("")}</div>`:`<div class="empty">Aucun chauffeur dans cette entreprise pour l'instant.</div>`}
  <label class="f">Code à 4 chiffres<input type="password" id="pin" class="pin" inputmode="numeric" maxlength="6" autocomplete="off"></label>
@@ -180,7 +187,7 @@ async function charger(){if(!S.jeton||!sb)return;if(typeof chargerReglages==="fu
   const c=LS.get("ch-cache");if(c&&!S.me)try{appliquer(JSON.parse(c))}catch(e){}}
  else{appliquer(data);LS.set("ch-cache",JSON.stringify(data))}
  S.charge=true;render()}
-function deconnecter(){if(S.jeton&&sb)sb.rpc("chauffeur_deconnexion",{p_jeton:S.jeton});S.jeton=null;S.me=null;S.tour=null;LS.set("ch-jeton",null);LS.set("ch-cache",null);LS.set("ch-file",null);LS.set("ch-photos",null);LS.set("ch-donnees",null);LS.set("ch-pointages",null);S.charge=true}
+function deconnecter(){if(S.jeton&&sb&&!LS.get("ch-relais"))sb.rpc("chauffeur_deconnexion",{p_jeton:S.jeton});LS.set("ch-relais",null);S.jeton=null;S.me=null;S.tour=null;LS.set("ch-jeton",null);LS.set("ch-cache",null);LS.set("ch-file",null);LS.set("ch-photos",null);LS.set("ch-donnees",null);LS.set("ch-pointages",null);S.charge=true}
 
 /* Marquages en attente (hors connexion) : renvoyés dès que le réseau revient. */
 const fileAttente=()=>{try{return JSON.parse(LS.get("ch-file")||"[]")}catch(e){return[]}};
@@ -209,7 +216,7 @@ document.addEventListener("click",async e=>{
   case "login":{const v=$("#pin").value.trim();if(!v){toast("Tapez votre code.");return}
    const {data,error}=await sb.rpc("chauffeur_connexion",{p_code_entreprise:S.ent,p_chauffeur:S.pick,p_code:v});
    if(error){toast(error.message,4000);return}if(!data){toast("Code incorrect");$("#pin").value="";return}
-   S.jeton=data;LS.set("ch-jeton",data);Suivi.evenement("chauffeur_connexion");S.charge=false;render();await charger();break}
+   S.jeton=data;LS.set("ch-jeton",data);LS.set("ch-relais",null);Suivi.evenement("chauffeur_connexion");S.charge=false;render();await charger();break}
   case "logout":go(deconnecter);break;
   case "open":go(()=>{S.tour=el.dataset.id;S.mode="un";S.synth=false});break;
   case "home":go(()=>{S.tour=null;S.past=false;S.synth=false});charger();break;

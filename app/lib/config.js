@@ -16,5 +16,10 @@ const CONFIG={
  posthog:{cle:"phc_PWYqwujCAFRrqo59xLHkIaqYiUkv2PVW0fNH0XrWTbM",hote:"https://eu.i.posthog.com"},
  // Fonctions serveur (Supabase Edge Functions) : résiliation, portail de paiement, suppression du compte.
  fonctions:true,
+ // Adresses fixes. La recette sert aux essais avec les utilisateurs avant la mise en production.
+ adresses:{prod:"https://itinerez.vercel.app",recette:"https://itinerez-recette.vercel.app"},
+ // Versions de test qui peuvent reprendre une session ouverte ailleurs (relais.html, fonction « relais »).
+ // Le serveur refait la vérification : cette copie sert seulement à afficher un message clair.
+ relaisOrigines:"^(https://itinerez-[a-z0-9-]+-thomas-coudercs-projects\\.vercel\\.app|https://itinerez-recette\\.vercel\\.app|http://localhost(:[0-9]+)?)$",
  contact:""
 };
