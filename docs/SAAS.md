@@ -9,6 +9,7 @@ Service web multi-entreprises, sans appli native : un site vitrine, un espace bu
 | `/admin/` | Espace bureau : planning, tournées, fiches, import, équipe et camions, déchetteries, compte |
 | `/chauffeur/` | Appli chauffeur : code entreprise, nom, code à 4 chiffres, ses tournées seulement |
 | `/outil.html` | Ancien outil autonome (une tournée, sans compte), gardé tel quel |
+| `/relais.html` | Ouvre une version de test déjà connectée (voir [BRANCHES.md](BRANCHES.md)) |
 
 ## Briques (toutes open source, aucune clé API payante)
 

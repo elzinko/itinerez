@@ -57,6 +57,7 @@ footer a{color:inherit}
   </form>
  </div>
 </div>
+<p id="relaisLien" class="small" hidden style="text-align:center;margin-top:14px"><a class="btn full" href="#">Reprendre ma session de la recette</a></p>
 <p id="demoLien" class="small" hidden style="text-align:center;margin-top:14px">Version de test : <a href="/admin/?demo=1">entrer sans compte (démo, données fictives)</a></p>
 <script>if(!["itinerez.vercel.app"].includes(location.hostname))document.getElementById("demoLien").hidden=false</script>
 <footer><a href="/mentions.html">Mentions légales</a> · <a href="/confidentialite.html">Confidentialité</a> · <a href="/cgv.html">CGV</a> · <a href="#cookies-choix">Cookies</a></footer>
@@ -85,7 +86,16 @@ $("#f-oubli").onsubmit=e=>envoyer(e,async()=>{const {error}=await sb.auth.resetP
 $("#f-nouveau").onsubmit=e=>envoyer(e,async()=>{const {error}=await sb.auth.updateUser({password:$("#n-mdp").value});if(error)throw error;location.replace("/admin/")});
 if(q.get("o")==="inscription")onglet("inscription");
 // Lien reçu par e-mail : récupération du mot de passe, ou lien expiré / déjà utilisé.
-const H=new URLSearchParams(location.hash.slice(1)),lienMail=H.has("type")||H.has("error_description");
+const H=new URLSearchParams(location.hash.slice(1)),lienMail=H.has("type")||H.has("error_description")||H.has("relais");
+// Version de test : reprendre la session ouverte sur la recette (ou, depuis la recette, sur la production).
+(()=>{const A=CONFIG.adresses||{},ici=location.origin,source=ici===A.recette?A.prod:A.recette;
+ if(!source||ici===A.prod||!CONFIG.relaisOrigines||!new RegExp(CONFIG.relaisOrigines).test(ici))return;
+ const l=$("#relaisLien a");l.href=`${source}/relais.html?${new URLSearchParams({vers:ici,suite})}`;
+ l.textContent=source===A.prod?"Reprendre ma session de la production":"Reprendre ma session de la recette";$("#relaisLien").hidden=false})();
+// Lien à usage unique venu de relais.html : échangé contre une session propre à cette adresse.
+if(H.get("relais")&&sb){history.replaceState(null,"",location.pathname+location.search);msg("Connexion…",true);
+ sb.auth.verifyOtp({token_hash:H.get("relais"),type:"email"}).then(({error})=>{if(error)throw error;location.replace(suite)})
+  .catch(e=>msg(/expired|invalid/i.test(e.message||"")?"Ce lien a expiré ou a déjà servi. Recommencez depuis le bouton ci-dessous.":traduire(e)))}
 if(H.get("type")==="recovery")onglet("nouveau");
 else if(H.get("error_description")){onglet(H.get("error_code")==="otp_expired"?"oubli":"connexion");msg(H.get("error_code")==="otp_expired"?"Ce lien a expiré ou a déjà servi. Demandez-en un nouveau ci-dessous.":H.get("error_description"));history.replaceState(null,"",location.pathname+location.search)}
 if(sb){sb.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")onglet("nouveau")});
