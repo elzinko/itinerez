@@ -43,3 +43,16 @@ sur un aperçu de branche **« Reprendre ma session de dev »**, sur dev **« �
 Les adresses autorisées sont dans `app/lib/config.js` (`relaisOrigines`, pour l'affichage) et dans la fonction `supabase/functions/relais`
 (vérification réelle, modifiable par le secret `RELAIS_ORIGINES`).
 Déploiement de la fonction : `supabase functions deploy relais --no-verify-jwt`.
+
+## Signaler un bug depuis une version de test
+
+Sur dev, la recette et les aperçus (jamais en production), un bouton **🐞 Signaler** en bas à gauche ouvre un petit formulaire.
+Il joint la capture de l'écran, la page, l'appareil, les dernières erreurs et la **version exacte** (branche et commit, lus dans
+`/version.json`, que `scripts/version.sh` écrit à chaque déploiement Vercel).
+La fonction Supabase `signalement` l'enregistre (table `signalements`, captures dans le stockage privé `signalements`)
+puis ouvre une issue GitHub étiquetée `bug` avec un lien vers le commit.
+
+- Mise en place : migration `0030_signalements.sql`, fonction `supabase functions deploy signalement --no-verify-jwt`,
+  secret `GITHUB_TOKEN` = jeton GitHub « fine-grained » limité au dépôt `elzinko/itinerez`, droit *Issues : Read and write*.
+  Sans ce secret, les signalements restent en base seulement.
+- Pour Thomas (compte Vercel) : la barre d'outils Vercel des aperçus permet aussi de commenter un endroit précis de la page.
