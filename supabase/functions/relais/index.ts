@@ -11,10 +11,10 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-// Aperçus Vercel du projet (équipe de Thomas), adresse de recette, poste local.
+// Aperçus Vercel du projet (équipe de Thomas), adresses dev et recette, poste local.
 const ORIGINES = new RegExp(
   Deno.env.get("RELAIS_ORIGINES") ??
-    "^(https://itinerez-[a-z0-9-]+-thomas-coudercs-projects\\.vercel\\.app|https://itinerez-recette\\.vercel\\.app|http://localhost(:[0-9]+)?)$",
+    "^(https://itinerez-[a-z0-9-]+-thomas-coudercs-projects\\.vercel\\.app|https://itinerez-(recette|dev)\\.vercel\\.app|http://localhost(:[0-9]+)?)$",
 );
 
 const CORS = {

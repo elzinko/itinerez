@@ -87,11 +87,11 @@ $("#f-nouveau").onsubmit=e=>envoyer(e,async()=>{const {error}=await sb.auth.upda
 if(q.get("o")==="inscription")onglet("inscription");
 // Lien reçu par e-mail : récupération du mot de passe, ou lien expiré / déjà utilisé.
 const H=new URLSearchParams(location.hash.slice(1)),lienMail=H.has("type")||H.has("error_description")||H.has("relais");
-// Version de test : reprendre la session ouverte sur la recette (ou, depuis la recette, sur la production).
-(()=>{const A=CONFIG.adresses||{},ici=location.origin,source=ici===A.recette?A.prod:A.recette;
+// Version de test : reprendre la session ouverte un cran au-dessus (branche → dev → recette → production).
+(()=>{const A=CONFIG.adresses||{},ici=location.origin,source=ici===A.recette?A.prod:ici===A.dev?A.recette:A.dev;
  if(!source||ici===A.prod||!CONFIG.relaisOrigines||!new RegExp(CONFIG.relaisOrigines).test(ici))return;
  const l=$("#relaisLien a");l.href=`${source}/relais.html?${new URLSearchParams({vers:ici,suite})}`;
- l.textContent=source===A.prod?"Reprendre ma session de la production":"Reprendre ma session de la recette";$("#relaisLien").hidden=false})();
+ l.textContent="Reprendre ma session "+(source===A.prod?"de la production":source===A.recette?"de la recette":"de dev");$("#relaisLien").hidden=false})();
 // Lien à usage unique venu de relais.html : échangé contre une session propre à cette adresse.
 if(H.get("relais")&&sb){history.replaceState(null,"",location.pathname+location.search);msg("Connexion…",true);
  sb.auth.verifyOtp({token_hash:H.get("relais"),type:"email"}).then(({error})=>{if(error)throw error;location.replace(suite)})

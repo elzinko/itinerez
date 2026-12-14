@@ -6,9 +6,9 @@ const sb=CONFIG.supabaseUrl&&typeof supabase!=="undefined"?supabase.createClient
 (()=>{const h=new URLSearchParams(location.hash.slice(1));if(!h.get("relais"))return;
  LS.set("ch-jeton",h.get("relais"));LS.set("ch-relais","1");if(h.get("ent"))LS.set("ch-entreprise",h.get("ent"));if(h.get("nom"))LS.set("ch-nom",h.get("nom"));
  history.replaceState(null,"",location.pathname+location.search)})();
-const relaisChauffeur=()=>{const A=CONFIG.adresses||{},ici=location.origin,source=ici===A.recette?A.prod:A.recette;
+const relaisChauffeur=()=>{const A=CONFIG.adresses||{},ici=location.origin,source=ici===A.recette?A.prod:ici===A.dev?A.recette:A.dev;
  if(!source||ici===A.prod||!CONFIG.relaisOrigines||!new RegExp(CONFIG.relaisOrigines).test(ici))return"";
- return `<a class="btn ghost sm" style="align-self:center" href="${source}/relais.html?${new URLSearchParams({vers:ici,page:"chauffeur"})}">Reprendre mon chauffeur de la ${source===A.prod?"production":"recette"}</a>`};
+ return `<a class="btn ghost sm" style="align-self:center" href="${source}/relais.html?${new URLSearchParams({vers:ici,page:"chauffeur"})}">Reprendre mon chauffeur ${source===A.prod?"de la production":source===A.recette?"de la recette":"de dev"}</a>`};
 const S={me:null,jeton:LS.get("ch-jeton"),ent:LS.get("ch-entreprise")||"",noms:null,pick:LS.get("ch-nom")||"",tour:null,mode:"un",entNom:"",charge:false};
 const CT=()=>T(S.tour);
 function render(){
