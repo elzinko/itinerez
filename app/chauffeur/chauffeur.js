@@ -357,8 +357,15 @@ document.addEventListener("click",async e=>{
   case "motif":{const id=el.dataset.id;if(t.st[id]===el.dataset.q){t.st[id]&&delete t.st[id];delete t.motifs[id];pousser({t:t.id,a:id,v:"",e:t.i});render();break}
    S.motif={id,q:el.dataset.q,txt:""};render();setTimeout(()=>$("#motif")?.focus(),0);break}
   case "ouvrir":S.ouvert=el.dataset.id;if(t.pointe&&!t.parti)pointer(t,"depart",new Date().toISOString());render();break;
-  case "fermerFiche":S.ouvert=null;S.fen=null;render();break;
-  case "finir":{const id=el.dataset.id;S.ouvert=null;S.fen=null;t.st[id]="ok";delete t.motifs[id];Suivi.evenement("arret_marque",{resultat:"ok"});
+  case "fermerFiche":S.ouvert=null;S.fen=null;S.manque=null;S.etape=null;render();break;
+  case "manqueFermer":S.manque=null;render();break;
+  case "etape":S.etape={id:el.dataset.id,c:el.dataset.c,non:false,txt:""};render();break;
+  case "etapeNon":S.etape={...S.etape,non:true};render();setTimeout(()=>$("#etape-raison")?.focus(),0);break;
+  case "etapeAnnuler":S.etape=null;render();break;
+  case "etapeOui":case "etapeOk":{const E=S.etape,f=E&&G(E.id);if(!f)return;let v={ok:true};
+   if(a==="etapeOk"){const m=($("#etape-raison")?.value||"").trim();if(!m){toast("Indiquez pourquoi ça n'a pas pu être fait.");$("#etape-raison")?.focus();return}v={ok:false,raison:m.slice(0,300)}}
+   S.etape=null;sauverDonnees(t,f,{[E.c]:v});toast(v.ok?"Étape validée":"Noté : pas fait");render();break}
+  case "finir":{const id=el.dataset.id,fx=G(id);if(fx&&manquesArret(t,fx).n){S.manque=id;render();return}S.manque=null;S.ouvert=null;S.fen=null;t.st[id]="ok";delete t.motifs[id];Suivi.evenement("arret_marque",{resultat:"ok"});
    const nx=seq(t).findIndex((x,j)=>j>t.i&&!t.st[x]);if(nx>=0)t.i=nx;else if(t.i<seq(t).length-1)t.i++;
    pousser({t:t.id,a:id,v:"ok",e:t.i});toast(nx>=0?"Fait. Client suivant":"Fait");render();scrollTo({top:0});break}
   case "motifNon":S.motif=null;render();break;
@@ -375,7 +382,8 @@ document.addEventListener("click",async e=>{
    t.st[id]="saute";if(m)t.motifs[id]=m;else delete t.motifs[id];Suivi.evenement("arret_marque",{resultat:"saute"});
    const nx=seq(t).findIndex((x,j)=>j>t.i&&!t.st[x]);if(nx>=0)t.i=nx;else if(t.i<seq(t).length-1)t.i++;
    pousser({t:t.id,a:id,v:"saute",e:t.i,m:m||null});toast(nx>=0?"Étape passée. Direction l'étape suivante":"Étape passée");render();scrollTo({top:0,behavior:"smooth"});break}
-  case "mark":{const id=el.dataset.id,v=el.dataset.v,adv=!!el.dataset.adv;if(t.pointe&&!t.parti)pointer(t,"depart",new Date().toISOString());  // 1re étape traitée sans départ pointé
+  case "mark":{const id=el.dataset.id,v=el.dataset.v,adv=!!el.dataset.adv,fx=G(id);
+   if(v==="ok"&&t.st[id]!=="ok"&&fx&&manquesArret(t,fx).n){t.i=seq(t).indexOf(id);S.mode="un";S.ouvert=id;S.manque=id;noterEtape(t);render();scrollTo({top:0});return}if(t.pointe&&!t.parti)pointer(t,"depart",new Date().toISOString());  // 1re étape traitée sans départ pointé
    if(t.st[id]===v&&!adv)delete t.st[id];else{t.st[id]=v;Suivi.evenement("arret_marque",{resultat:v})}delete t.motifs[id];
    if(adv&&t.i<seq(t).length-1){t.i++;toast(v==="ok"?"Fait. Étape suivante":"Pas fait. Étape suivante")}
    else if(adv&&Object.keys(t.st).length===seq(t).length)toast("Toutes les étapes sont traitées");
@@ -416,7 +424,7 @@ function saisieMatCh(c,prevu,fait){const id="cx-"+c.id,pv=lignesMat(prevu).filte
  const dl=(c.options||[]).length?id+"-cat":"";
  return `<div class="f mat ch" id="${id}" data-num="1" data-champ="${esc(c.id)}">${dl?`<datalist id="${dl}">${c.options.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`:""}
  <div class="matls">${lignes.join("")}${extras.join("")}${!pv.length&&!extras.length?`<p class="small muted" style="margin:0">Rien de prévu sur le bon.</p>`:""}</div>
- <input type="checkbox" class="mat-etiq" hidden ${r.etiq?"checked":""}><input type="hidden" class="mat-note" value="${esc(r.note||"")}">
+ <input type="hidden" class="mat-vu"><input type="checkbox" class="mat-etiq" hidden ${r.etiq?"checked":""}><input type="hidden" class="mat-note" value="${esc(r.note||"")}">
  <div class="row mat-actions"><button type="button" class="btn sm" data-mc="reprise">${I_REPRISE}Reprise</button><button type="button" class="btn sm ghost" data-mc="note">${I.pen}${r.note||r.etiq?"Remarque ✓":"Remarque"}</button></div>
  <div class="mc-voile" hidden></div></div>`}
 const champMatDe=box=>{const t=CT(),f=t&&G(seq(t)[t.i]);return (f&&champsDe(f.type_id||t.type).find(c=>c.id===box.dataset.champ))||{}};
@@ -496,11 +504,11 @@ document.addEventListener("change",async e=>{if(e.target.id!=="photoCheque"||!e.
 const I_EUR=sv('<path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10h9M4 14h9"/>'),I_BOX=sv('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'),
  I_LISTE=sv('<path d="M9 4h6v3H9z"/><path d="M8 5H6v15h12V5h-2"/><path d="M9 12h6M9 16h4"/>'),I_SAUT=sv('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>');
 function partsArret(t,f){const cs=f.isDech?[]:champsDe(f.type_id||t.type),sx=(t.saisies||{})[f.id]||{},d={...(f.donnees||{}),...sx},prevu=f.donnees||{};
- const aFaire=cs.filter(champAFaire).filter(c=>siPrevu(c,f)),mat=aFaire.filter(c=>c.type==="materiel"),autres=aFaire.filter(c=>c.type!=="materiel"),P=paiementDe(autres);
+ const aFaire=cs.filter(champAFaire).filter(c=>siPrevu(c,f)),mat=aFaire.filter(c=>c.type==="materiel"),etapes=aFaire.filter(c=>c.type==="etape"),autres=aFaire.filter(c=>c.type!=="materiel"&&c.type!=="etape"),P=paiementDe(autres);
  /* Règlement : le mode, le montant (ou les montants), le numéro du chèque et l'attestation signée. */
  const regl=P?autres.filter(c=>P.liste.includes(c)||c===P.montant||(c.type==="nombre"&&/€|eur/i.test(c.unite||""))||(c.type==="case"&&/attest|sign|re[çc]u/i.test(c.libelle))):[];
  const reste=autres.filter(c=>!regl.includes(c));
- return {cs,sx,d,prevu,mat,regl,reste,P,vus:cs.filter(c=>c.qui==="voit"&&!vide(prevu[c.id])&&c.type!=="materiel")}}
+ return {cs,sx,d,prevu,mat,etapes,regl,reste,P,vus:cs.filter(c=>c.qui==="voit"&&!vide(prevu[c.id])&&c.type!=="materiel")}}
 function pageArret(t,f,st,court){const A=partsArret(t,f),{sx,d,prevu,mat,regl,reste,P}=A;
  const prevuMat=mat.flatMap(c=>lignesMat(prevu[c.id]).filter(x=>x.a));
  const j=seq(t).indexOf(f.id),pr=j>0?G(seq(t)[j-1]):null,de=pr&&aPos(pr)?pr:DEPOT;
@@ -551,7 +559,8 @@ function fenetreArret(t,f,A){
   ${photo?`<div class="f"><span>Photo${photo?" (obligatoire)":""}</span><label class="btn ${le?"":"pri"}" for="photoMotif" style="align-self:flex-start">${I.cam}${le?"Reprendre la photo":"Prendre en photo"}</label>
    <input type="file" id="photoMotif" accept="image/*" capture="environment" hidden data-id="${esc(k)}">${le?`<p class="small muted" style="margin:0">✓ Photo prise</p>`:""}</div>`:""}
   <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="motifNon">Annuler</button><button class="btn pri" data-act="motifOk">Confirmer</button></div></div></div>`}
- const m=S.fen&&S.fen.id===f.id?S.fen.m:"";if(!m)return"";const {sx,d,prevu,P}=A;
+ if(S.etape&&S.etape.id===f.id)return fenetreEtape(f);
+ const m=S.fen&&S.fen.id===f.id?S.fen.m:"";if(!m)return S.manque===f.id&&S.ouvert===f.id?fenetreManques(t,f):"";const {sx,d,prevu,P}=A;
  const tit={mat:[I_BOX,"Matériel"],regl:[I_EUR,"Règlement"],reste:[I_LISTE,"À remplir"],note:[I.pen,"Note"]}[m];if(!tit)return"";
  const corps=m==="note"?`<label class="f">Votre note sur ce passage<textarea id="cx-_note" maxlength="500" rows="5" placeholder="ex. bac posé derrière le portail, voisin prévenu">${esc(sx._note||"")}</textarea></label>`
   :m==="mat"?A.mat.map(c=>saisieMatCh(c,prevu[c.id],sx[c.id])).join("")
@@ -561,12 +570,36 @@ function fenetreArret(t,f,A){
   <div class="champs-saisie">${corps}</div>
   <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="fen" data-m="">Fermer</button><button class="btn pri" data-act="saveFen" data-id="${esc(f.id)}">${I.check}Enregistrer</button></div></div></div>`}
 
-/* Fiche du client : liste du matériel prévu, une case par ligne. Cocher = ligne faite (quantité prévue), décocher = 0. */
-function listeCoches(f,A){const {mat,prevu,sx}=A;const lignes=mat.flatMap(c=>{const fl=estRealise(sx[c.id])?lignesMat(sx[c.id]):null;
-  return lignesMat(prevu[c.id]).filter(x=>x.a).map((x,i)=>{const y=fl&&fl.find(z=>cleCharge(z)===cleCharge(x));return {c,i,x,ok:!!(y&&y.q!=null&&y.q>0&&(x.q==null||y.q>=x.q))}})});
- if(!lignes.length)return"";
- return `<div class="coches"><b class="small">À valider</b>${lignes.map(l=>`<label class="coche${l.ok?" ok":""}"><input type="checkbox" data-coche="${esc(l.c.id)}" data-i="${l.i}" data-id="${esc(f.id)}" ${l.ok?"checked":""}>
-  <span class="sens ${l.x.sens}">${l.x.sens==="r"?"Reprendre":"Livrer"}</span><span>${l.x.q==null?"?":nb(l.x.q)} × ${esc(l.x.a)}</span></label>`).join("")}</div>`}
+/* Fiche du client : ce qui est « À valider », dans n'importe quel ordre.
+   Une case par ligne de matériel prévue (cocher = ligne faite à la quantité prévue, décocher = 0 ; la fenêtre Matériel enregistrée vaut aussi validation),
+   puis les étapes du type (ex. saisie dans l'appli de la déchetterie) : « Fait », ou « Pas fait » avec la raison. */
+function lignesCoches(A){const {mat,prevu,sx}=A;return mat.flatMap(c=>{const fl=estRealise(sx[c.id])?lignesMat(sx[c.id]):null,vu=!!(fl&&sx[c.id].vu);
+  return lignesMat(prevu[c.id]).filter(x=>x.a).map((x,i)=>{const y=fl&&fl.find(z=>cleCharge(z)===cleCharge(x));return {c,i,x,ok:!!(y&&y.q!=null&&y.q>0&&(x.q==null||y.q>=x.q)),vu}})})}
+/** Ce qui reste à valider avant « Fait » : lignes de matériel ni cochées ni revues, étapes sans réponse. */
+function manquesArret(t,f){if(f.isDech)return{lignes:[],etapes:[],n:0};const A=partsArret(t,f),lignes=lignesCoches(A).filter(l=>!l.ok&&!l.vu),etapes=A.etapes.filter(c=>!etapeFaite(A.sx[c.id]));
+ return{A,lignes,etapes,n:lignes.length+etapes.length}}
+const cocheHtml=(f,l)=>`<label class="coche${l.ok?" ok":""}"><input type="checkbox" data-coche="${esc(l.c.id)}" data-i="${l.i}" data-id="${esc(f.id)}" ${l.ok?"checked":""}>
+  <span class="sens ${l.x.sens}">${l.x.sens==="r"?"Reprendre":"Livrer"}</span><span>${l.x.q==null?"?":nb(l.x.q)} × ${esc(l.x.a)}</span></label>`;
+function etapeHtml(f,c,v){const ok=etapeFaite(v),ko=ok&&v.ok===false;
+ return `<button type="button" class="coche etape${ok?ko?" ko":" ok":""}" data-act="etape" data-c="${esc(c.id)}" data-id="${esc(f.id)}"><span class="case">${ok?ko?I.x:I.check:""}</span>
+  <span class="sens">Étape</span><span class="lib">${esc(c.libelle)}${ko?`<small>Pas fait : ${esc(v.raison)}</small>`:""}</span></button>`}
+function listeCoches(f,A){const lignes=lignesCoches(A);if(!lignes.length&&!A.etapes.length)return"";
+ return `<div class="coches"><b class="small">À valider</b>${lignes.map(l=>cocheHtml(f,l)).join("")}${A.etapes.map(c=>etapeHtml(f,c,A.sx[c.id])).join("")}</div>`}
+/* Fenêtre d'une étape : « C'est fait ? » Oui, ou Non avec la raison (obligatoire). */
+function fenetreEtape(f){const E=S.etape,c=champsDe(f.type_id||(CT()||{}).type).find(x=>x.id===E.c);if(!c)return"";const v=((CT().saisies||{})[f.id]||{})[c.id],raison=E.txt||(v&&v.ok===false?v.raison||"":"");
+ return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${I_LISTE} ${esc(c.libelle)}</h3>
+  ${E.non?`<label class="f">Pourquoi ça n'a pas pu être fait ?<input type="text" id="etape-raison" maxlength="300" value="${esc(raison)}" list="etape-l" placeholder="ex. appli en panne, pas de réseau" autocomplete="off"></label>
+  <datalist id="etape-l">${["Pas de réseau","Appli en panne","Client inconnu dans l'appli","Volume non mesurable"].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+  <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="etapeAnnuler">Annuler</button><button class="btn pri" data-act="etapeOk">Confirmer</button></div>`
+  :`<p style="margin:0">C'est fait ?</p>
+  <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="etapeAnnuler">Plus tard</button><button class="btn n" data-act="etapeNon">${I.x}Non</button><button class="btn y" data-act="etapeOui">${I.check}Oui, c'est fait</button></div>`}</div></div>`}
+/* Fenêtre « Il reste à valider » : montrée quand on touche « Fait » alors que tout n'est pas validé. On valide dedans, puis « Terminer ». */
+function fenetreManques(t,f){const M=manquesArret(t,f);
+ return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in"><h3>${M.n?I_LISTE+" Il reste à valider":I.check+" Tout est validé"}</h3>
+  ${M.n?`<p class="small muted" style="margin:0">Chaque étape doit être faite, dans l'ordre que vous voulez. Si une étape n'a pas pu se faire, répondez « Non » et donnez la raison.</p>
+  <div class="coches">${M.lignes.map(l=>cocheHtml(f,l)).join("")}${M.etapes.map(c=>etapeHtml(f,c,M.A.sx[c.id])).join("")}</div>
+  ${M.lignes.length?`<p class="small muted" style="margin:0">Pas tout livré ou repris ? Corrigez les quantités dans <button type="button" class="lien-mini" data-act="fen" data-m="mat">Matériel</button>.</p>`:""}`:""}
+  <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" data-act="manqueFermer">Retour</button><button class="btn y" data-act="finir" data-id="${esc(f.id)}" ${M.n?"disabled":""}>${I.check}Terminer</button></div></div></div>`}
 document.addEventListener("change",e=>{const cid=e.target.dataset&&e.target.dataset.coche;if(cid==null)return;const t=CT(),f=t&&G(e.target.dataset.id);if(!f)return;
  const pv=lignesMat((f.donnees||{})[cid]).filter(x=>x.a),av=(t.saisies[f.id]||{})[cid],fl=estRealise(av)?lignesMat(av):[],x=pv[+e.target.dataset.i];if(!x)return;
  const pris=new Set(),lignes=pv.map(p=>{const j=fl.findIndex((y,k)=>!pris.has(k)&&cleCharge(y)===cleCharge(p));if(j>=0)pris.add(j);const y=j>=0?fl[j]:null;

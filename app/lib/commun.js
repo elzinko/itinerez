@@ -105,7 +105,7 @@ function arretMin(id,t){const g=G(id);if(!g)return 0;if(g.isDech)return DECH_MIN
 const typeChip=(id,court)=>{const y=TY(id);return y?`<span class="chip ty" style="--ty:${esc(y.couleur)}" title="${esc(y.nom)}"><i></i>${court?"":esc(y.nom)}</span>`:""};
 /* Champs propres à un type : { id, libelle, type, options[], unite, qui, alias }.
    qui : « bureau » (jamais montré au chauffeur), « voit » (montré), « remplit » (saisi par le chauffeur sur place). */
-const TYPES_CHAMP=[["texte","Texte"],["long","Texte long"],["nombre","Nombre"],["date","Date"],["heure","Heure"],["case","Case à cocher"],["choix","Choix dans une liste"],["multiple","Plusieurs choix"],["telephone","Téléphone"],["email","E-mail"],["materiel","Matériel à livrer ou reprendre"]];
+const TYPES_CHAMP=[["texte","Texte"],["long","Texte long"],["nombre","Nombre"],["date","Date"],["heure","Heure"],["case","Case à cocher"],["choix","Choix dans une liste"],["multiple","Plusieurs choix"],["telephone","Téléphone"],["email","E-mail"],["materiel","Matériel à livrer ou reprendre"],["etape","Étape à valider sur place"]];
 const QUI_CHAMP=[["bureau","Bureau seulement"],["voit","Montré au chauffeur"],["remplit","Rempli par le chauffeur"]];
 const champsDe=typeId=>{const y=TY(typeId);return y&&Array.isArray(y.champs)?y.champs:[]};
 /** Valeurs d'un passage : champs du bureau et montrés au chauffeur (sur la fiche), champs « remplit » saisis pendant cette tournée. */
@@ -123,7 +123,10 @@ function synthese(t){const cats={},autres={},add=(o,k,lib,unite,v)=>{const e=o[k
  return{cats:tri(cats),autres:tri(autres),faits:n("ok"),pasFaits:n("ko"),sautes:n("saute"),restants:t.ids.filter(i=>!t.st[i])}}
 const valUnite=e=>`${String(Math.round(e.v*100)/100).replace(".",",")}${e.unite?" "+e.unite:""}`;
 const vide=v=>v==null||v===""||v===false||(Array.isArray(v)&&!v.length);
+/* Étape à valider sur place (ex. saisie dans une autre appli) : { ok: true } ou { ok: false, raison }. Faite = réponse donnée, raison comprise si pas faite. */
+const etapeFaite=v=>!!v&&typeof v==="object"&&(v.ok===true||(v.ok===false&&!!String(v.raison||"").trim()));
 function valeurLisible(c,v){if(vide(v))return"";
+ if(c.type==="etape")return v&&typeof v==="object"?(v.ok?"Fait":"Pas fait"+(v.raison?" : "+v.raison:"")):String(v);
  if(c.type==="case")return"Oui";if(c.type==="date"){const d=new Date(v+"T12:00:00");return isNaN(d)?String(v):d.toLocaleDateString("fr-FR")}
  if(c.type==="materiel")return matLisible(v);
  if(c.type==="multiple")return[].concat(v).join(", ");if(c.type==="nombre")return nb(v)+(c.unite?" "+c.unite:"");return String(v)}
@@ -131,6 +134,9 @@ function valeurLisible(c,v){if(vide(v))return"";
 function saisieChamp(c,v,pre){const id=pre+c.id,lab=esc(c.libelle)+(c.unite&&c.type==="nombre"?` (${esc(c.unite)})`:"");
  if(c.type==="materiel")return saisieMateriel(c,v,id,pre==="cx-"||pre==="sx-");
  if(c.type==="case")return`<label class="f ck"><input type="checkbox" id="${id}" ${v?"checked":""}> ${esc(c.libelle)}</label>`;
+ if(c.type==="etape"){const o=v&&typeof v==="object"?v:{},k=o.ok===true?"ok":o.ok===false?"ko":"";
+  return`<div class="f"><span>${lab}</span><div class="grid2"><select id="${id}" aria-label="${esc(c.libelle)}"><option value=""></option><option value="ok" ${k==="ok"?"selected":""}>Fait</option><option value="ko" ${k==="ko"?"selected":""}>Pas fait</option></select>
+  <input type="text" id="${id}-r" value="${esc(o.raison||"")}" maxlength="300" placeholder="Raison si pas fait" autocomplete="off"></div></div>`}
  if(c.type==="choix")return`<label class="f">${lab}<select id="${id}"><option value=""></option>${(c.options||[]).map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select></label>`;
  if(c.type==="multiple")return`<div class="f"><span>${lab}</span><div class="chips">${(c.options||[]).map((o,k)=>`<label class="chip ck"><input type="checkbox" id="${id}-${k}" ${[].concat(v||[]).includes(o)?"checked":""}> ${esc(o)}</label>`).join("")}</div></div>`;
  if(c.type==="long")return`<label class="f">${lab}<textarea id="${id}">${esc(v||"")}</textarea></label>`;
@@ -140,6 +146,7 @@ function lireChamp(c,pre){const id=pre+c.id,e=document.getElementById(id);
  if(c.type==="materiel")return e?lireMateriel(e):undefined;
  if(c.type==="multiple")return(c.options||[]).filter((o,k)=>document.getElementById(`${id}-${k}`)?.checked);
  if(!e)return undefined;if(c.type==="case")return e.checked;
+ if(c.type==="etape"){const r=(document.getElementById(id+"-r")?.value||"").trim();return e.value==="ok"?{ok:true}:e.value==="ko"?{ok:false,...(r?{raison:r}:{})}:""}
  if(c.type==="nombre"){const x=parseFloat(String(e.value).replace(/\s/g,"").replace(",","."));return Number.isFinite(x)?x:""}
  return e.value.trim()}
 /* ---------- matériel à livrer ou à reprendre ----------
@@ -192,7 +199,7 @@ function saisieMateriel(c,v,id,num){const dl=(c.options||[]).length?id+"-cat":""
  <input type="text" class="mat-note" value="${esc(r.note||"")}" maxlength="300" placeholder="Écart à expliquer (ex. ancien bac retrouvé, HS, repris)" aria-label="Note" autocomplete="off">`:""}</div>`}
 function lireMateriel(e){const ls=[...e.querySelectorAll(".matl")].map(r=>{const q=parseFloat(String(r.querySelector(".mat-q").value).replace(",",".")),n=r.querySelector(".mat-n"),o={a:r.querySelector(".mat-a").value.trim(),q:Number.isFinite(q)?q:null,sens:r.querySelector(".mat-s").value==="r"?"r":"l"};
   if(n&&n.value.trim())o.n=n.value.trim();return o}).filter(x=>x.a||x.q!=null);
- if(!e.dataset.num)return ls;const r={lignes:ls},et=e.querySelector(".mat-etiq"),no=e.querySelector(".mat-note");if(et&&et.checked)r.etiq=true;if(no&&no.value.trim())r.note=no.value.trim();return r}
+ if(!e.dataset.num)return ls;const r={lignes:ls},et=e.querySelector(".mat-etiq"),no=e.querySelector(".mat-note");if(et&&et.checked)r.etiq=true;if(no&&no.value.trim())r.note=no.value.trim();if(e.querySelector(".mat-vu"))r.vu=true;return r}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-mat]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();
  const box=b.closest(".mat");if(!box)return;
  if(b.dataset.mat==="add"){const sens=[...box.querySelectorAll(".mat-s")].pop()?.value||"l";box.querySelector(".matls").insertAdjacentHTML("beforeend",ligneMatHtml({a:"",q:null,sens},box.dataset.dl,!!box.dataset.num));box.querySelector(".matl:last-child .mat-q")?.focus()}
@@ -320,7 +327,7 @@ let toastT;function toast(m,ms=2600){let e=$("#toast");if(!e){e=document.createE
 if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 /* Version visible dans l'en-tête (connexion comprise) : pour vérifier qu'un téléphone a bien la dernière mise en ligne.
    À changer à chaque mise en ligne. */
-const VERSION_APPLI="11/12 23h50";
+const VERSION_APPLI="14/12 étapes";
 (()=>{const poser=()=>document.querySelectorAll(".brand").forEach(b=>{if(b.querySelector(".version"))return;
  const s=document.createElement("small");s.className="version";s.textContent="version "+VERSION_APPLI;s.style.cssText="opacity:.6;font-size:10px";b.appendChild(s)});
  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",poser):poser()})();

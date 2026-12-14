@@ -152,3 +152,11 @@ main .map.stick{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px);z-
 .coche.ok{border-color:var(--ok,#2a7)}.coche.ok span:last-child{text-decoration:line-through;color:var(--muted)}
 .coche .sens{font-size:.72rem;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:6px;background:var(--bg)}
 .coche .sens.r{color:var(--bad,#b33)}
+/* Étape à valider (ex. saisie dans l'appli de la déchetterie) : même allure qu'une case à cocher. */
+.coche.etape{width:100%;text-align:left;font:inherit;font-size:1rem;color:inherit;cursor:pointer}
+.coche.etape .case{width:24px;height:24px;flex:none;border:2px solid var(--line,#bbb);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.coche.etape .case svg{width:16px;height:16px}
+.coche.etape .lib{display:flex;flex-direction:column}.coche.etape .lib small{color:var(--bad,#b33);text-decoration:none}
+.coche.etape.ok .case{background:var(--ok,#2a7);border-color:var(--ok,#2a7);color:#fff}
+.coche.etape.ko{border-color:var(--bad,#b33)}.coche.etape.ko .case{border-color:var(--bad,#b33);color:var(--bad,#b33)}
+.coche.etape.ok .lib{text-decoration:line-through;color:var(--muted)}
