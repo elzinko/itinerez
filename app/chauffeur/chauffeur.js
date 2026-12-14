@@ -20,7 +20,11 @@ async function chargerCodes(){if(!DEV||!sb||CODES.liste)return;const j=jetonBure
  try{const [e,c]=await Promise.all([fetch(u+"entreprises?select=id,nom,code",{headers:h}),fetch(u+"chauffeurs?select=id,nom,code,entreprise_id&order=nom",{headers:h})]);
   if(!e.ok||!c.ok){CODES.msg="Session du bureau expirée : rouvrez l'espace bureau puis rechargez cette page.";render();return}
   const ents=Object.fromEntries((await e.json()).map(x=>[x.id,x]));
-  CODES.liste=(await c.json()).filter(x=>ents[x.entreprise_id]).map(x=>({...x,ent:ents[x.entreprise_id]}));render()}catch(err){CODES.msg="Codes indisponibles ("+err.message+").";render()}}
+  CODES.liste=(await c.json()).filter(x=>ents[x.entreprise_id]).map(x=>({...x,ent:ents[x.entreprise_id]}));
+  // Pré-saisie : entreprise In'pact (sinon la première qui a des chauffeurs), puis liste des noms directement.
+  const codes=CODES.liste.map(x=>x.ent),pref=codes.find(x=>/in.?pact/i.test(x.nom))||codes[0];
+  if(pref&&!S.noms&&!codes.some(x=>x.code===S.ent))S.ent=pref.code;
+  if(S.ent&&!S.noms&&!S.jeton)await choisirEntreprise(S.ent,true);render()}catch(err){CODES.msg="Codes indisponibles ("+err.message+").";render()}}
 const codesDev=()=>!DEV?"":`<div class="card" style="margin-top:14px;border:1px dashed var(--line,#ccc);padding:10px"><b>Codes de test (dev)</b>
  ${CODES.liste?CODES.liste.length?CODES.liste.map(x=>`<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px"><span>${esc(x.nom)} <small class="mono">${esc(x.ent.code)} · ${esc(x.code)}</small></span><button class="btn sm" data-act="devLogin" data-id="${x.id}">Entrer</button></div>`).join(""):`<p class="lead">Aucun chauffeur.</p>`:`<p class="lead">${esc(CODES.msg||"Chargement…")}</p>`}</div>`;
 const S={me:null,jeton:LS.get("ch-jeton"),ent:LS.get("ch-entreprise")||"",noms:null,pick:LS.get("ch-nom")||"",tour:null,mode:"un",entNom:"",charge:false};
@@ -32,13 +36,17 @@ function render(){
  $("#bottom").innerHTML=S.me&&CT()&&!S.synth&&S.mode==="un"&&seq(CT()).length?dock():"";
  monterCartes();
 }
+async function choisirEntreprise(c,discret){
+ const {data,error}=await sb.rpc("chauffeur_noms",{p_code:c});if(error){if(!discret)toast(navigator.onLine?error.message:"Pas de connexion Internet.");return}
+ if(!data.length){if(!discret)toast("Code entreprise inconnu, ou aucun chauffeur.");return}
+ S.ent=c;LS.set("ch-entreprise",c);S.noms=data;if(!data.some(x=>x.id===S.pick))S.pick=data.length===1?data[0].id:"";render();setTimeout(()=>$("#pin")?.focus(),0)}
 function login(){
  if(!S.noms)return `<div class="login"><h2>Connexion</h2><p class="lead">Tapez le code de votre entreprise. Le bureau vous l'a donné.</p>
   <label class="f">Code entreprise<input type="text" id="ent" class="mono" value="${esc(S.ent)}" autocomplete="organization" autocapitalize="characters" placeholder="ex. DUPONT-042" style="text-transform:uppercase;font-size:1.3rem"></label>
   <button class="btn pri full" data-act="ent">Continuer</button>${relaisChauffeur()}${codesDev()}</div>`;
  return `<div class="login"><h2>Connexion</h2><p class="lead">Choisissez votre nom puis tapez votre code.</p>
  ${S.noms.length?`<div class="people">${S.noms.map(c=>`<button data-act="pick" data-id="${c.id}" aria-pressed="${S.pick===c.id}"><span class="av">${esc(c.nom[0]||"?")}</span>${esc(c.nom)}</button>`).join("")}</div>`:`<div class="empty">Aucun chauffeur dans cette entreprise pour l'instant.</div>`}
- <label class="f">Code à 4 chiffres<input type="password" id="pin" class="pin" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+ <label class="f">Code à 4 chiffres<input type="password" id="pin" class="pin" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(DEV&&CODES.liste?.find(x=>x.id===S.pick)?.code||"")}"></label>
  <button class="btn pri full" data-act="login" ${S.pick?"":"disabled"}>Se connecter</button>
  <button class="btn ghost sm" data-act="chEnt" style="align-self:center">Entreprise ${esc(S.ent)} · changer</button>${codesDev()}</div>`}
 const longDate=d=>new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
@@ -222,9 +230,7 @@ document.addEventListener("click",async e=>{
  const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act,t=CT();
  switch(a){
   case "ent":{const c=$("#ent").value.trim().toUpperCase();if(!c){toast("Tapez le code entreprise.");return}
-   const {data,error}=await sb.rpc("chauffeur_noms",{p_code:c});if(error){toast(navigator.onLine?error.message:"Pas de connexion Internet.");return}
-   if(!data.length){toast("Code entreprise inconnu, ou aucun chauffeur.");return}
-   S.ent=c;LS.set("ch-entreprise",c);S.noms=data;if(!data.some(x=>x.id===S.pick))S.pick=data.length===1?data[0].id:"";render();setTimeout(()=>$("#pin")?.focus(),0);break}
+   await choisirEntreprise(c);break}
   case "chEnt":S.noms=null;render();break;
   case "pick":S.pick=el.dataset.id;LS.set("ch-nom",S.pick);render();setTimeout(()=>$("#pin")?.focus(),0);break;
   case "devLogin":
