@@ -48,7 +48,7 @@
    const h={"Content-Type":"application/json",apikey:CONFIG.supabaseCle};const j=jetonBureau();if(j)h.Authorization="Bearer "+j;
    try{const r=await fetch(CONFIG.supabaseUrl+"/functions/v1/signalement",{method:"POST",headers:h,body:JSON.stringify(corps)});const x=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(x.erreur||("Erreur "+r.status));
-    fond.querySelector("#sig-boite").innerHTML=`<h3 style="margin:0">Merci !</h3><p>Le signalement est envoyé${x.issue?` : <a href="${esc(x.issue)}" target="_blank" rel="noopener">voir le ticket</a>`:""}.</p><div class="sig-act"><button class="btn pri" type="button" id="sig-ok">Fermer</button></div>`;
+    fond.querySelector("#sig-boite").innerHTML=`<h3 style="margin:0">Merci !</h3><p>Le signalement a bien été envoyé à l'équipe.</p><div class="sig-act"><button class="btn pri" type="button" id="sig-ok">Fermer</button></div>`;
     fond.querySelector("#sig-ok").onclick=fermer}
    catch(e){$s("#sig-msg").textContent="Envoi impossible : "+(e.message||e);$s("#sig-envoyer").disabled=false}}};
 })();
