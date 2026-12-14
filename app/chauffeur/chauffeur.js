@@ -13,14 +13,15 @@ const relaisChauffeur=()=>{const A=CONFIG.adresses||{},ici=location.origin,sourc
 // Lus avec la session du bureau ouverte sur la même adresse, donc limités aux entreprises de cet administrateur.
 const DEV=(()=>{const A=CONFIG.adresses||{},ici=location.origin;return ici!==A.prod&&ici!==A.recette&&!!CONFIG.relaisOrigines&&new RegExp(CONFIG.relaisOrigines).test(ici)})();
 const CODES={liste:null,msg:""};
-function jetonBureau(){try{for(const k of Object.keys(localStorage))if(/^sb-.*-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k));return v&&(v.access_token||(v.currentSession&&v.currentSession.access_token))||""}}catch(e){}return""}
-async function chargerCodes(){if(!DEV||!sb||CODES.liste)return;const j=jetonBureau();
- if(!j){CODES.msg="Connectez-vous à l'espace bureau sur cette adresse pour voir les codes des chauffeurs.";render();return}
- const h={apikey:CONFIG.supabaseCle,Authorization:"Bearer "+j},u=CONFIG.supabaseUrl+"/rest/v1/";
- try{const [e,c]=await Promise.all([fetch(u+"entreprises?select=id,nom,code",{headers:h}),fetch(u+"chauffeurs?select=id,nom,code,entreprise_id&order=nom",{headers:h})]);
-  if(!e.ok||!c.ok){CODES.msg="Session du bureau expirée : rouvrez l'espace bureau puis rechargez cette page.";render();return}
-  const ents=Object.fromEntries((await e.json()).map(x=>[x.id,x]));
-  CODES.liste=(await c.json()).filter(x=>ents[x.entreprise_id]).map(x=>({...x,ent:ents[x.entreprise_id]}));
+// Client « bureau » (dev seulement) : reprend la session admin enregistrée sur cette adresse et la rafraîchit si elle a expiré.
+const sbBureau=DEV&&CONFIG.supabaseUrl&&typeof supabase!=="undefined"?supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseCle):null;
+async function chargerCodes(){if(!DEV||!sbBureau||CODES.liste)return;
+ try{const {data:{session}}=await sbBureau.auth.getSession();
+  if(!session){CODES.msg="Connectez-vous à l'espace bureau sur cette adresse pour voir les codes des chauffeurs.";render();return}
+  const [e,c]=await Promise.all([sbBureau.from("entreprises").select("id,nom,code"),sbBureau.from("chauffeurs").select("id,nom,code,entreprise_id").order("nom")]);
+  if(e.error||c.error){CODES.msg="Session du bureau expirée : reconnectez-vous à l'espace bureau puis rechargez cette page.";render();return}
+  const ents=Object.fromEntries(e.data.map(x=>[x.id,x]));
+  CODES.liste=c.data.filter(x=>ents[x.entreprise_id]).map(x=>({...x,ent:ents[x.entreprise_id]}));
   // Pré-saisie : entreprise In'pact (sinon la première qui a des chauffeurs), puis liste des noms directement.
   const codes=CODES.liste.map(x=>x.ent),pref=codes.find(x=>/in.?pact/i.test(x.nom))||codes[0];
   if(pref&&!S.noms&&!codes.some(x=>x.code===S.ent))S.ent=pref.code;
@@ -232,7 +233,7 @@ document.addEventListener("click",async e=>{
   case "ent":{const c=$("#ent").value.trim().toUpperCase();if(!c){toast("Tapez le code entreprise.");return}
    await choisirEntreprise(c);break}
   case "chEnt":S.noms=null;render();break;
-  case "pick":S.pick=el.dataset.id;LS.set("ch-nom",S.pick);render();setTimeout(()=>$("#pin")?.focus(),0);break;
+  case "pick":S.pick=el.dataset.id;LS.set("ch-nom",S.pick);render();setTimeout(()=>{const p=$("#pin"),d=DEV&&CODES.liste?.find(x=>x.id===S.pick);if(p&&d)p.value=d.code;p?.focus()},0);break;
   case "devLogin":
   case "login":{const d=a==="devLogin"&&CODES.liste?.find(x=>x.id===el.dataset.id);if(d){S.ent=d.ent.code;LS.set("ch-entreprise",S.ent);S.pick=d.id;LS.set("ch-nom",d.id)}
    const v=d?d.code:$("#pin").value.trim();if(!v){toast("Tapez votre code.");return}
