@@ -9,6 +9,20 @@ const sb=CONFIG.supabaseUrl&&typeof supabase!=="undefined"?supabase.createClient
 const relaisChauffeur=()=>{const A=CONFIG.adresses||{},ici=location.origin,source=ici===A.recette?A.prod:ici===A.dev?A.recette:A.dev;
  if(!source||ici===A.prod||!CONFIG.relaisOrigines||!new RegExp(CONFIG.relaisOrigines).test(ici))return"";
  return `<a class="btn ghost sm" style="align-self:center" href="${source}/relais.html?${new URLSearchParams({vers:ici,page:"chauffeur"})}">Reprendre mon chauffeur ${source===A.prod?"de la production":source===A.recette?"de la recette":"de dev"}</a>`};
+// Dev et aperçus seulement (jamais la recette ni la production) : codes des chauffeurs pour se connecter en un clic.
+// Lus avec la session du bureau ouverte sur la même adresse, donc limités aux entreprises de cet administrateur.
+const DEV=(()=>{const A=CONFIG.adresses||{},ici=location.origin;return ici!==A.prod&&ici!==A.recette&&!!CONFIG.relaisOrigines&&new RegExp(CONFIG.relaisOrigines).test(ici)})();
+const CODES={liste:null,msg:""};
+function jetonBureau(){try{for(const k of Object.keys(localStorage))if(/^sb-.*-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k));return v&&(v.access_token||(v.currentSession&&v.currentSession.access_token))||""}}catch(e){}return""}
+async function chargerCodes(){if(!DEV||!sb||CODES.liste)return;const j=jetonBureau();
+ if(!j){CODES.msg="Connectez-vous à l'espace bureau sur cette adresse pour voir les codes des chauffeurs.";render();return}
+ const h={apikey:CONFIG.supabaseCle,Authorization:"Bearer "+j},u=CONFIG.supabaseUrl+"/rest/v1/";
+ try{const [e,c]=await Promise.all([fetch(u+"entreprises?select=id,nom,code",{headers:h}),fetch(u+"chauffeurs?select=id,nom,code,entreprise_id&order=nom",{headers:h})]);
+  if(!e.ok||!c.ok){CODES.msg="Session du bureau expirée : rouvrez l'espace bureau puis rechargez cette page.";render();return}
+  const ents=Object.fromEntries((await e.json()).map(x=>[x.id,x]));
+  CODES.liste=(await c.json()).filter(x=>ents[x.entreprise_id]).map(x=>({...x,ent:ents[x.entreprise_id]}));render()}catch(err){CODES.msg="Codes indisponibles ("+err.message+").";render()}}
+const codesDev=()=>!DEV?"":`<div class="card" style="margin-top:14px;border:1px dashed var(--line,#ccc);padding:10px"><b>Codes de test (dev)</b>
+ ${CODES.liste?CODES.liste.length?CODES.liste.map(x=>`<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px"><span>${esc(x.nom)} <small class="mono">${esc(x.ent.code)} · ${esc(x.code)}</small></span><button class="btn sm" data-act="devLogin" data-id="${x.id}">Entrer</button></div>`).join(""):`<p class="lead">Aucun chauffeur.</p>`:`<p class="lead">${esc(CODES.msg||"Chargement…")}</p>`}</div>`;
 const S={me:null,jeton:LS.get("ch-jeton"),ent:LS.get("ch-entreprise")||"",noms:null,pick:LS.get("ch-nom")||"",tour:null,mode:"un",entNom:"",charge:false};
 const CT=()=>T(S.tour);
 function render(){
@@ -21,12 +35,12 @@ function render(){
 function login(){
  if(!S.noms)return `<div class="login"><h2>Connexion</h2><p class="lead">Tapez le code de votre entreprise. Le bureau vous l'a donné.</p>
   <label class="f">Code entreprise<input type="text" id="ent" class="mono" value="${esc(S.ent)}" autocomplete="organization" autocapitalize="characters" placeholder="ex. DUPONT-042" style="text-transform:uppercase;font-size:1.3rem"></label>
-  <button class="btn pri full" data-act="ent">Continuer</button>${relaisChauffeur()}</div>`;
+  <button class="btn pri full" data-act="ent">Continuer</button>${relaisChauffeur()}${codesDev()}</div>`;
  return `<div class="login"><h2>Connexion</h2><p class="lead">Choisissez votre nom puis tapez votre code.</p>
  ${S.noms.length?`<div class="people">${S.noms.map(c=>`<button data-act="pick" data-id="${c.id}" aria-pressed="${S.pick===c.id}"><span class="av">${esc(c.nom[0]||"?")}</span>${esc(c.nom)}</button>`).join("")}</div>`:`<div class="empty">Aucun chauffeur dans cette entreprise pour l'instant.</div>`}
  <label class="f">Code à 4 chiffres<input type="password" id="pin" class="pin" inputmode="numeric" maxlength="6" autocomplete="off"></label>
  <button class="btn pri full" data-act="login" ${S.pick?"":"disabled"}>Se connecter</button>
- <button class="btn ghost sm" data-act="chEnt" style="align-self:center">Entreprise ${esc(S.ent)} · changer</button></div>`}
+ <button class="btn ghost sm" data-act="chEnt" style="align-self:center">Entreprise ${esc(S.ent)} · changer</button>${codesDev()}</div>`}
 const longDate=d=>new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
 function card(t){const [l,c]=statut(t),d=Object.keys(t.st).length,o=(t.eq||[]).map(PN);
  return `<button class="tc" data-act="open" data-id="${t.id}">
@@ -187,7 +201,7 @@ async function charger(){if(!S.jeton||!sb)return;if(typeof chargerReglages==="fu
   const c=LS.get("ch-cache");if(c&&!S.me)try{appliquer(JSON.parse(c))}catch(e){}}
  else{appliquer(data);LS.set("ch-cache",JSON.stringify(data))}
  S.charge=true;render()}
-function deconnecter(){if(S.jeton&&sb&&!LS.get("ch-relais"))sb.rpc("chauffeur_deconnexion",{p_jeton:S.jeton});LS.set("ch-relais",null);S.jeton=null;S.me=null;S.tour=null;LS.set("ch-jeton",null);LS.set("ch-cache",null);LS.set("ch-file",null);LS.set("ch-photos",null);LS.set("ch-donnees",null);LS.set("ch-pointages",null);S.charge=true}
+function deconnecter(){if(S.jeton&&sb&&!LS.get("ch-relais"))sb.rpc("chauffeur_deconnexion",{p_jeton:S.jeton});LS.set("ch-relais",null);S.jeton=null;S.me=null;S.tour=null;LS.set("ch-jeton",null);LS.set("ch-cache",null);LS.set("ch-file",null);LS.set("ch-photos",null);LS.set("ch-donnees",null);LS.set("ch-pointages",null);S.charge=true;setTimeout(chargerCodes,0)}
 
 /* Marquages en attente (hors connexion) : renvoyés dès que le réseau revient. */
 const fileAttente=()=>{try{return JSON.parse(LS.get("ch-file")||"[]")}catch(e){return[]}};
@@ -213,9 +227,11 @@ document.addEventListener("click",async e=>{
    S.ent=c;LS.set("ch-entreprise",c);S.noms=data;if(!data.some(x=>x.id===S.pick))S.pick=data.length===1?data[0].id:"";render();setTimeout(()=>$("#pin")?.focus(),0);break}
   case "chEnt":S.noms=null;render();break;
   case "pick":S.pick=el.dataset.id;LS.set("ch-nom",S.pick);render();setTimeout(()=>$("#pin")?.focus(),0);break;
-  case "login":{const v=$("#pin").value.trim();if(!v){toast("Tapez votre code.");return}
+  case "devLogin":
+  case "login":{const d=a==="devLogin"&&CODES.liste?.find(x=>x.id===el.dataset.id);if(d){S.ent=d.ent.code;LS.set("ch-entreprise",S.ent);S.pick=d.id;LS.set("ch-nom",d.id)}
+   const v=d?d.code:$("#pin").value.trim();if(!v){toast("Tapez votre code.");return}
    const {data,error}=await sb.rpc("chauffeur_connexion",{p_code_entreprise:S.ent,p_chauffeur:S.pick,p_code:v});
-   if(error){toast(error.message,4000);return}if(!data){toast("Code incorrect");$("#pin").value="";return}
+   if(error){toast(error.message,4000);return}if(!data){toast("Code incorrect");if($("#pin"))$("#pin").value="";return}
    S.jeton=data;LS.set("ch-jeton",data);LS.set("ch-relais",null);Suivi.evenement("chauffeur_connexion");S.charge=false;render();await charger();break}
   case "logout":go(deconnecter);break;
   case "open":go(()=>{S.tour=el.dataset.id;S.mode="un";S.synth=false});break;
@@ -258,3 +274,4 @@ addEventListener("online",()=>{vider();viderPhotos();viderDonnees();viderPointag
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.jeton){vider();viderPhotos();viderDonnees();viderPointages();charger()}});
 setInterval(()=>{if(document.visibilityState==="visible"&&S.jeton&&!CT())charger()},120000);
 render();if(S.jeton){vider().then(charger);viderPhotos();viderDonnees();viderPointages()}else S.charge=true;
+if(!S.jeton)chargerCodes();
