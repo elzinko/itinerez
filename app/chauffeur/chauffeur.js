@@ -564,7 +564,7 @@ function fenetreArret(t,f,A){
  const tit={mat:[I_BOX,"Matériel"],regl:[I_EUR,"Règlement"],reste:[I_LISTE,"À remplir"],note:[I.pen,"Note"]}[m];if(!tit)return"";
  const corps=m==="note"?`<label class="f">Votre note sur ce passage<textarea id="cx-_note" maxlength="500" rows="5" placeholder="ex. bac posé derrière le portail, voisin prévenu">${esc(sx._note||"")}</textarea></label>`
   :m==="mat"?A.mat.map(c=>saisieMatCh(c,prevu[c.id],sx[c.id])).join("")
-  :m==="regl"?(()=>{const a=attenduReglement(A);return a&&a.vol?`<p class="small" style="margin:0">Montant attendu : <b>${euro(a.montant)}</b> (${nb(a.vol)} m³ × ${euro(a.prix)}${a.manut?", manutention":""}). Gratuit avec un bon de gratuité.</p>`:a?`<p class="small muted" style="margin:0">${euro(+P.mode.tarif_m3)} le m³${+P.mode.tarif_manut>0?`, ${euro(+P.mode.tarif_manut)} avec manutention`:""} : saisissez les volumes pour voir le montant.</p>`:""})()+blocPaiement(t,f,P,d)+A.regl.filter(c=>!P.liste.includes(c)&&!(c===P.montant&&!P.multi)).map(c=>champCh(t,f,c,d)).join("")
+  :m==="regl"?(()=>{const a=attenduReglement(A);return a&&a.vol?`<p class="small" style="margin:0">Montant attendu : <b>${euro(a.montant)}</b> (${nb(a.vol)} m³ × ${euro(a.prix)}${a.manut?` + manutention ${euro(a.manut)}`:""}). Gratuit avec un bon de gratuité.</p>`:a?`<p class="small muted" style="margin:0">${euro(+P.mode.tarif_m3)} le m³${+P.mode.tarif_manut>0?`, plus ${euro(+P.mode.tarif_manut)} de manutention`:""} : saisissez les volumes pour voir le montant.</p>`:""})()+blocPaiement(t,f,P,d)+A.regl.filter(c=>!P.liste.includes(c)&&!(c===P.montant&&!P.multi)).map(c=>champCh(t,f,c,d)).join("")
   :A.reste.map(c=>champCh(t,f,c,d)).join("");
  return `<div class="voile" role="dialog" aria-modal="true"><div class="card voile-in fen"><h3>${tit[0]} ${tit[1]}</h3>
   <div class="champs-saisie">${corps}</div>
@@ -580,11 +580,11 @@ function lignesCoches(A){const {mat,prevu,sx}=A;return mat.flatMap(c=>{const fl=
    récépissé remis s'il y a un règlement ou un bon de gratuité, n° des bacs livrés. Chaque contrôle : { cle, titre, ok, detail, fen }. */
 const euro=v=>(Math.round(v*100)/100).toLocaleString("fr-FR")+" €";
 const estRecepisse=c=>c.type!=="etape"&&/r[ée]c[ée]piss/i.test(c.libelle||"");
-/** Montant attendu d'après les volumes saisis : prix au m³ réglé sur le champ « moyen de paiement » (autre prix si manutention cochée). */
+/** Montant attendu d'après les volumes saisis : prix au m³ réglé sur le champ « moyen de paiement », plus un supplément fixe si la manutention est cochée. */
 function attenduReglement(A){const P=A.P;if(!P||!(+P.mode.tarif_m3>0))return null;const modes=[].concat(A.d[P.mode.id]||[]).filter(Boolean);
  const vols=A.cs.filter(c=>c.type==="nombre"&&c.qui==="remplit"&&/m³|m3/i.test(c.unite||"")),vol=vols.reduce((n,c)=>n+(+A.d[c.id]||0),0);
- const manut=modes.some(m=>/manut/i.test(m)),prix=manut&&+P.mode.tarif_manut>0?+P.mode.tarif_manut:+P.mode.tarif_m3;
- return{vol,prix,manut,montant:Math.round(vol*prix*100)/100,vols:vols.length}}
+ const prix=+P.mode.tarif_m3,manut=modes.some(m=>/manut/i.test(m))&&+P.mode.tarif_manut>0?+P.mode.tarif_manut:0;
+ return{vol,prix,manut,montant:Math.round((vol*prix+manut)*100)/100,vols:vols.length}}
 function controlesArret(t,f,A){const out=[],{P,d,sx}=A;
  if(P){const modes=[].concat(d[P.mode.id]||[]).filter(Boolean),gratuit=modes.some(sansMontant),payes=modes.filter(m=>!sansMontant(m)&&!/manut/i.test(m)),manque=[];
   const euros=A.regl.filter(c=>c.type==="nombre"),encaisse=euros.reduce((n,c)=>n+(+d[c.id]||0),0);
@@ -594,7 +594,7 @@ function controlesArret(t,f,A){const out=[],{P,d,sx}=A;
   A.regl.filter(c=>c.type==="case"&&vide(d[c.id])).forEach(c=>manque.push(c.libelle.toLowerCase()+(c.photo?" (photo)":"")));
   const att=attenduReglement(A);
   if(att&&modes.length&&!gratuit){if(att.vols&&!att.vol)manque.push("volumes (m³) à saisir pour calculer le montant");
-   else if(att.vol&&Math.abs(encaisse-att.montant)>0.01&&!manque.length&&vide(sx._note))manque.push(`attendu ${euro(att.montant)} (${nb(att.vol)} m³ × ${euro(att.prix)}${att.manut?" avec manutention":""}), encaissé ${euro(encaisse)} : corrigez, ou expliquez l'écart dans la Note`)}
+   else if(att.vol&&Math.abs(encaisse-att.montant)>0.01&&!manque.length&&vide(sx._note))manque.push(`attendu ${euro(att.montant)} (${nb(att.vol)} m³ × ${euro(att.prix)}${att.manut?" + manutention "+euro(att.manut):""}), encaissé ${euro(encaisse)} : corrigez, ou expliquez l'écart dans la Note`)}
   out.push({cle:"regl",titre:"Règlement fait selon les modalités",ok:!manque.length,detail:manque.join(" · "),fen:manque.length===1&&/^volumes/.test(manque[0])?"reste":"regl"});
   const rec=A.cs.find(c=>c.qui==="remplit"&&estRecepisse(c));
   if(rec&&modes.length)out.push({cle:"rec",titre:gratuit&&!payes.length?"Bon de gratuité remis au client":"Récépissé remis au client",ok:!vide(d[rec.id]),detail:vide(d[rec.id])?"notez son n° ("+rec.libelle+")":"",fen:"reste"})}
