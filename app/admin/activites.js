@@ -222,9 +222,21 @@ function listePick(d){const q=S.tpq.toLowerCase(),ty=S.tpy&&TY(S.tpy)?S.tpy:"";
 function filtrePick(list,d){const ty=TYPES.filter(y=>!y.archive&&F.some(f=>f.type_id===y.id)),rest=list.filter(f=>!d.sel.has(f.id)).length;
  return `${ty.length>1?`<div class="row typuces">${ty.map(y=>`<button class="btn ghost sm${S.tpy===y.id?" on":""}" data-act="tpy" data-id="${y.id}" aria-pressed="${S.tpy===y.id}">${typeChip(y.id,true)}${esc(y.nom)}</button>`).join("")}</div>`:""}
  ${(S.tpq||S.tpy)&&rest?`<button class="btn sm" style="align-self:flex-start" data-act="pickAll">${I.plus}Ajouter les ${rest} client${rest>1?"s":""} affiché${rest>1?"s":""}</button>`:""}`}
+// Fenêtre « Ajouter un client » : recherche, filtre par type et cases à cocher, ouverte depuis l'éditeur de tournée.
+function pickPanel(){const d=S.td;if(!d)return"";const list=listePick(d),n=d.sel.size;
+ const autre=id=>TOURS.find(t=>t.id!==d.id&&upcoming(t)&&t.ids.includes(id));
+ return `<div class="scrim" data-act="closePanel"></div><aside class="panel" role="dialog" aria-modal="true" aria-label="Ajouter des clients">
+ <div class="ph"><div class="grow"><h2>Ajouter des clients</h2><span class="small muted">Cochez un ou plusieurs clients enregistrés.</span></div><button class="btn ghost" data-act="closePanel" aria-label="Fermer">${I.x}</button></div>
+ <div class="pb"><div class="search">${I.search}<input type="search" id="tpq" placeholder="Chercher un client, une commune" value="${esc(S.tpq)}" autocomplete="off"></div>
+  ${filtrePick(list,d)}
+  ${list.length?`<ul class="pick">${list.map(f=>{const o=autre(f.id);return `<li><label><input type="checkbox" data-pick="${f.id}" ${d.sel.has(f.id)?"checked":""}><span><b>${esc(fullName(f))}</b> ${typeChip(f.type_id,true)}<br><span class="small muted">${esc(f.ville)}${o?` · déjà dans « ${esc(tName(o))} » (${esc(CHn(o.ch))})`:""}</span></span></label></li>`}).join("")}</ul>`
+  :`<div class="empty">${F.length?"Aucun client ne correspond.":"Aucun client enregistré. Importez plutôt les fiches en photo ou en PDF."}</div>`}</div>
+ <div class="pf"><span class="small muted">${n} client${n>1?"s":""} dans la tournée</span><span class="sp"></span><button class="btn pri" data-act="closePanel">Terminé</button></div></aside>`}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||!COMPTE)return;const a=b.dataset.act;
  if(a==="ficheType"&&S.panel==="fiche"){readPanel();S.form.type_id=b.dataset.id;render()}
  else if(a==="tpy"&&S.td){readTd();S.tpy=S.tpy===b.dataset.id?"":b.dataset.id;const y=scrollY;render();scrollTo({top:y})}
+ else if(a==="pickOpen"&&S.td){readTd();S.tpq="";S.tpy="";S.panel="pick";render();setTimeout(()=>$("#tpq")?.focus(),0)}
+ else if(a==="unpick"&&S.td){readTd();const d=S.td;d.sel.delete(b.dataset.id);if(d.dechAuto)d.dech=proposeDech([...d.sel],d.date);recalculer();const y=scrollY;render();scrollTo({top:y})}
  else if(a==="pickAll"&&S.td){readTd();const d=S.td;listePick(d).forEach(f=>d.sel.add(f.id));if(d.dechAuto)d.dech=proposeDech([...d.sel],d.date);recalculer();const y=scrollY;render();scrollTo({top:y})}});
 
 /* ---------- fiche de synthèse de la tournée (bureau, imprimable) ----------
