@@ -42,9 +42,11 @@ const LIB_MODE={jour:d=>"le "+fdate(d),semaine:()=>"cette semaine",sansdate:()=>
 
 function tournees(){
  const m=S.tmode||"jour",d=S.pday,rows=tourneesAffichees();
- const nouv=menuBtn("nouv",`${I.plus}Nouvelle tournée`,[
-  {act:"newTour",l:m==="jour"?`Nouvelle tournée le ${fdate(d)}`:"Nouvelle tournée sans date",ic:I.plus},
-  ...MODELES.map(x=>({act:"lancerModele",id:x.id,l:`Lancer « ${esc(nomModele(x))} »`,sub:`${x.ids.length} client${x.ids.length>1?"s":""}${m==="jour"?" · le "+fdate(d):""}`,ic:I.route}))],"pri");
+ // Nouvelle tournée : au jour affiché (Jour), sans date sinon ; la date se change ensuite dans la tournée.
+ const nouv=MODELES.length?menuBtn("nouv",`${I.plus}Nouvelle tournée`,[
+  {act:"newTour",l:"Nouvelle tournée",ic:I.plus},"-",
+  ...MODELES.map(x=>({act:"lancerModele",id:x.id,l:`Lancer « ${esc(nomModele(x))} »`,sub:`${x.ids.length} client${x.ids.length>1?"s":""}`,ic:I.route}))],"pri")
+  :`<button class="btn pri" data-act="newTour">${I.plus}Nouvelle tournée</button>`;
  // Envoi : toujours pour le jour choisi dans le bandeau.
  const tous=dayTours(d),todo=tous.filter(t=>!partie(t)),rdy=todo.filter(t=>t.ch&&t.cam),prog=todo.filter(t=>t.prog),n=rdy.length,past=d<TODAY;
  const envoi=menuBtn("envoi",`Envoyer le ${fdate(d)}${n?` (${n})`:""}`,[
@@ -55,7 +57,7 @@ function tournees(){
  const iss=dayIssues(tous),people=new Set(tous.flatMap(t=>[t.ch,...(t.eq||[])]));
  const freeCh=CH.filter(c=>!people.has(c.id)),freeEq=EQ.filter(x=>!people.has(x.id)),freeCam=CAM.filter(c=>!tous.some(t=>t.cam===c.id));
  const nb2=(k,l)=>`${k} ${l}${k>1?"s":""}`;
- return `<div class="head"><div><h2>Tournées</h2><p class="lead small">Préparez les tournées, posez-les sur un jour, puis envoyez-les aux chauffeurs.</p></div>${nouv}</div>
+ return `<div class="head"><div><h2>Tournées</h2><p class="lead small">Préparez les tournées, posez-les sur un jour, puis envoyez-les aux chauffeurs.</p></div><div class="row"><label class="btn" for="phTour" title="Chaque fiche lue devient un client de la nouvelle tournée">${I.cam}Importer<span class="pc"> une tournée</span></label><input type="file" id="phTour" accept="image/*,application/pdf" multiple hidden>${nouv}</div></div>
  ${chargeCarte()}${bandeauDates()}${outilsTournees(rows.length)}
  <div class="jbar"><div class="jres"><span>${nb2(rows.length,"tournée")} ${LIB_MODE[m](d)}</span><span>${nb2(rows.reduce((a,t)=>a+t.ids.length,0),"client")}</span><span>${nb(rows.reduce((a,t)=>a+km(seq(t)),0))} km</span></div>${envoi}</div>
  <div class="jgrid"><div>${tableTournees(rows,m)}</div>

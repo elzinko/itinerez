@@ -105,6 +105,8 @@ table.dt{border-collapse:collapse;width:100%;font-size:.9rem}
 .pick{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
 .pick label{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);cursor:pointer}
 .pick input{width:20px;height:20px;accent-color:var(--accent)}
+.panel .pick{max-height:none;overflow:visible}
+
 .stats{display:flex;flex-wrap:wrap;gap:20px}
 .stat b{display:block;font:700 1.7rem/1 var(--f-display);font-variant-numeric:tabular-nums}
 .stat span{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
@@ -117,7 +119,7 @@ table.dt{border-collapse:collapse;width:100%;font-size:.9rem}
 .imp svg{width:30px;height:30px;color:var(--sp)}
 .imp b{font:700 1.2rem var(--f-display);text-transform:uppercase}
 .map-sel{min-width:140px}
-.card .search{flex:none}
+.card .search,.panel .search{flex:none}
 .mo{display:none}
 @media (max-width:720px){.mo{display:inline;font-weight:400}.sticky-actions{position:static}}
 @media (max-width:560px){.pf .btn.ghost .lbl{display:none}.pf .sp{display:none}.pf{justify-content:space-between}}
@@ -233,3 +235,5 @@ details.warnc summary{cursor:pointer;list-style:none;display:flex;align-items:ce
 .dfiltres button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
 .dfiltres .n{font:500 .75rem var(--f-mono,monospace);background:var(--surface2);border-radius:9px;padding:1px 6px;margin-left:2px}
 @media (min-width:1100px){.tgrid.dgrid{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)}}
+
+@media (max-width:720px){.head{position:relative}.head .mwrap{position:static}.head .mwrap .menu{left:0;right:0;max-width:none}.head .pc{display:none}}
